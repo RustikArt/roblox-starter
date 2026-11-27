@@ -1,5 +1,7 @@
 # Game Design Document
 
+> Ce GDD décrit le profil optionnel `manor.project.json`. Le profil Rojo par défaut est vierge.
+
 ## Pitch (1 phrase)
 Un monstre humain infiltré traque deux à quatre survivants dans un manoir instable où les pièces changent dès qu'on les quitte du regard.
 

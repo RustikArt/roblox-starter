@@ -29,3 +29,9 @@ Contexte : les contrôles doivent couvrir clavier, manette et tactile sans maint
 Décision : décrire Sprint, Transform et Attack dans `src/Inputs.model.json`, les gérer par Input Action System et associer les bindings tactiles à de petits boutons HUD.
 Conséquences : Workspace doit avoir `PlayerScriptsUseInputActionSystem` activé dans Studio; le contexte est utilisé directement depuis ReplicatedStorage, et le LocalScript client conserve un RunContext legacy afin de ne pas s'exécuter à la fois dans StarterPlayerScripts et dans le PlayerScripts cloné. Le comportement des contrôles reste à vérifier en playtest sur chaque plateforme.
 Alternatives écartées : conserver une implémentation d'input distincte par périphérique.
+
+## ADR-0007 — Profil Rojo vierge par défaut
+Contexte : connecter Rojo à un nouveau place créait le dossier `Workspace.Map` et chargeait tous les systèmes du jeu Manor, alors qu'un place Baseplate/Spawn doit pouvoir rester vierge.
+Décision : `default.project.json` ne mappe que le DataModel vide. Le jeu Manor reste accessible explicitement via `manor.project.json`; la validation construit les deux profils, et la publication continue d'utiliser le build Manor.
+Conséquences : `rojo serve` ne crée pas `Workspace.Map`; la Baseplate et le SpawnLocation proviennent du modèle Studio et ne sont pas remplacés par Rojo.
+Alternatives écartées : supprimer définitivement le jeu Manor ou continuer à en faire le profil par défaut.

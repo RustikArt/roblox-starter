@@ -3,7 +3,7 @@
 ## En cours
 - [ ] Validation multijoueur avec plusieurs joueurs dans Roblox Studio
 - [ ] Activer et confirmer `Workspace.PlayerScriptsUseInputActionSystem` dans le projet Studio
-- [ ] Sauvegarder dans le place Studio le nettoyage ciblé autorisé des anciens scripts, remotes, contextes IAS et doublons de carte non gérés par Rojo
+- [ ] Après confirmation, retirer du place vierge les instances Manor restantes sans toucher à Baseplate/SpawnLocation
 
 ## À faire
 - [ ] Vérifier en playtest les espaces, les portes, la sortie et la progression complète des objectifs
@@ -23,3 +23,4 @@
 - [x] Contrôles IAS clavier/manette et boutons tactiles discrets
 - [x] Interface des objectifs, statut, endurance, terreur et notifications
 - [x] Vérifications automatisées Lune, format, lint, types et build Rojo
+- [x] Profil Rojo vierge par défaut; profil Manor séparé et builds des deux profils validés

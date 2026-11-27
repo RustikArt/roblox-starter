@@ -43,7 +43,7 @@ end
 
 local ok = true
 ok = run("format (stylua)", "stylua", { "--check", "src", "tests", "lune" }) and ok
-ok = run("sourcemap (rojo)", "rojo", { "sourcemap", "default.project.json", "--output", "sourcemap.json" }) and ok
+ok = run("sourcemap (rojo)", "rojo", { "sourcemap", "manor.project.json", "--output", "sourcemap.json" }) and ok
 ok = run("lint (selene)", "selene", { "src" }) and ok
 ok = run("types (luau-lsp)", "luau-lsp", {
 	"analyze",
@@ -54,7 +54,18 @@ ok = run("types (luau-lsp)", "luau-lsp", {
 }) and ok
 ok = run("unit tests (lune)", "lune", { "run", "tests/run" }) and ok
 fs.writeDir("build")
-ok = run("build (rojo)", "rojo", { "build", "default.project.json", "--output", "build/game.rbxl" }) and ok
+ok = run("build (rojo, blank place)", "rojo", {
+	"build",
+	"default.project.json",
+	"--output",
+	"build/blank.rbxl",
+}) and ok
+ok = run("build (rojo, Manor game)", "rojo", {
+	"build",
+	"manor.project.json",
+	"--output",
+	"build/game.rbxl",
+}) and ok
 
 if ok then
 	print("\nAll checks passed.")

@@ -14,6 +14,10 @@
 ## Évolution
 Ajoute ici chaque système important (diagramme ou liste) quand il est créé.
 
+## Profils Rojo
+- `default.project.json` est le profil vierge : il ne mappe aucun contenu sous `Workspace`, donc il ne crée pas `Workspace.Map`. Une place Studio créée avec le modèle Baseplate conserve sa Baseplate et son SpawnLocation, qui restent hors du mapping Rojo.
+- `manor.project.json` est le profil explicite du jeu Manor et mappe `world/Map.model.json` ainsi que les scripts de jeu.
+
 ## Prototype Manifeste de Whispers
 - `RoundService` orchestre Waiting, Countdown, Preparing, Playing et Ended, attribue un monstre sans révéler les rôles aux autres joueurs, place jusqu'à cinq participants et vérifie les conditions de manche.
 - `MonsterService` valide transformation, sprint, attaque au contact et terreur via rôle, état, fréquence, direction, distance et Raycast.

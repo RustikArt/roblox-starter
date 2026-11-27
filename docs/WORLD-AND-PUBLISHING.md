@@ -5,7 +5,8 @@ La publication via Open Cloud envoie un fichier place **complet** : il remplace 
 
 ## Contenu de la carte
 - `world/Map.model.json` : carte de départ (un sol et un point d'apparition), modifiable à la main ou par l'agent.
-- Pour une vraie carte construite dans Studio : sélectionne le dossier `Map` → clic droit → *Save to File…* → enregistre `world/Map.rbxm`, puis dans `default.project.json` remplace `world/Map.model.json` par `world/Map.rbxm`. Commit.
+- Le profil vierge par défaut ne mappe pas de carte.
+- Pour le jeu Manor, utilise `manor.project.json`. Pour une vraie carte construite dans Studio : sélectionne le dossier `Map` → clic droit → *Save to File…* → enregistre `world/Map.rbxm`, puis dans `manor.project.json` remplace `world/Map.model.json` par `world/Map.rbxm`. Commit.
 - Garde chaque grande zone dans un fichier séparé pour limiter les conflits Git.
 
 ## Limites de la publication par API

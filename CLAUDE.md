@@ -9,8 +9,10 @@ Jeu Roblox développé en Luau avec Rojo. **Git est la source de vérité** : to
 - `lune run check` : format, lint, types, tests, build. **Doit passer avant tout commit.**
 - `lune run tests/run` : tests unitaires seuls (logique pure, sans API Roblox).
 - `stylua src tests lune` : formate le code.
-- `rojo serve` : synchronise `src/` vers Studio (plugin Rojo dans Studio, bouton Connect).
-- `rojo build default.project.json -o build/game.rbxl` : construit le place.
+- `rojo serve` : synchronise le profil vierge, sans créer `Workspace.Map`.
+- `rojo serve manor.project.json` : synchronise le jeu Manor.
+- `rojo build default.project.json -o build/blank.rbxl` : construit le profil vierge.
+- `rojo build manor.project.json -o build/game.rbxl` : construit le jeu Manor.
 - `wally install` : installe les paquets déclarés dans `wally.toml`.
 
 ## Architecture
