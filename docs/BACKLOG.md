@@ -3,7 +3,6 @@
 ## En cours
 - [ ] Validation multijoueur avec plusieurs joueurs dans Roblox Studio
 - [ ] Activer et confirmer `Workspace.PlayerScriptsUseInputActionSystem` dans le projet Studio
-- [ ] Après confirmation, retirer du place vierge les instances Manor restantes sans toucher à Baseplate/SpawnLocation
 
 ## À faire
 - [ ] Vérifier en playtest les espaces, les portes, la sortie et la progression complète des objectifs
@@ -24,3 +23,4 @@
 - [x] Interface des objectifs, statut, endurance, terreur et notifications
 - [x] Vérifications automatisées Lune, format, lint, types et build Rojo
 - [x] Profil Rojo vierge par défaut; profil Manor séparé et builds des deux profils validés
+- [x] Nettoyage du place Studio courant, Baseplate et SpawnLocation conservés
