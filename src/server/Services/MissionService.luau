@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local MissionRules = require(ReplicatedStorage.Shared.MissionRules)
 local Network = require(ReplicatedStorage.Shared.Network)
+local MapReferences = require(script.Parent.MapReferences)
 
 local MissionService = {}
 
@@ -276,33 +277,37 @@ end
 function MissionService.start(roundService: any)
 	round = roundService
 
-	local map = workspace:WaitForChild("Map")
-	local manor = map:WaitForChild("Manor")
+	local map = MapReferences.getMap()
+	local manor = MapReferences.getManor(map)
 	local missionFolder = map:FindFirstChild("MissionInteractables")
 	if not missionFolder then
-		missionFolder = Instance.new("Folder")
-		missionFolder.Name = "MissionInteractables"
-		missionFolder.Parent = map
+		local createdFolder = Instance.new("Folder")
+		createdFolder.Name = "MissionInteractables"
+		createdFolder.Parent = map
+		missionFolder = createdFolder
 	end
-	assert(missionFolder:IsA("Folder"), "Map.MissionInteractables must be a Folder")
+	assert(missionFolder and missionFolder:IsA("Folder"), "Map.MissionInteractables must be a Folder")
 	folder = missionFolder
 
-	local geometry = manor:WaitForChild("Geometry")
-	local vaultDoorInstance = geometry:WaitForChild("VaultDoor")
-	assert(vaultDoorInstance:IsA("BasePart"), "Manor.Geometry.VaultDoor must be a BasePart")
+	local geometryInstance = manor:FindFirstChild("Geometry")
+	assert(geometryInstance and geometryInstance:IsA("Folder"), "Manor.Geometry must be a Folder")
+	local geometry = geometryInstance
+	local vaultDoorInstance = geometry:FindFirstChild("VaultDoor")
+	assert(vaultDoorInstance and vaultDoorInstance:IsA("BasePart"), "Manor.Geometry.VaultDoor must be a BasePart")
 	local vaultDoorPart = vaultDoorInstance :: BasePart
 	vaultDoor = vaultDoorPart
 	closedVaultCFrame = vaultDoorPart.CFrame
 
-	local exit = manor:WaitForChild("Exit")
-	local exitDoorInstance = exit:WaitForChild("ExitDoor")
-	assert(exitDoorInstance:IsA("BasePart"), "Manor.Exit.ExitDoor must be a BasePart")
+	local exit = manor:FindFirstChild("Exit")
+	assert(exit and exit:IsA("Folder"), "Manor.Exit must be a Folder")
+	local exitDoorInstance = exit:FindFirstChild("ExitDoor")
+	assert(exitDoorInstance and exitDoorInstance:IsA("BasePart"), "Manor.Exit.ExitDoor must be a BasePart")
 	local exitDoorPart = exitDoorInstance :: BasePart
 	exitDoor = exitDoorPart
 	closedExitCFrame = exitDoorPart.CFrame
 
-	local exitZoneInstance = geometry:WaitForChild("ExitZone")
-	assert(exitZoneInstance:IsA("BasePart"), "Manor.Geometry.ExitZone must be a BasePart")
+	local exitZoneInstance = geometry:FindFirstChild("ExitZone")
+	assert(exitZoneInstance and exitZoneInstance:IsA("BasePart"), "Manor.Geometry.ExitZone must be a BasePart")
 	local exitZonePart = exitZoneInstance :: BasePart
 	exitZonePart.Touched:Connect(function(hit)
 		local character = hit:FindFirstAncestorOfClass("Model")

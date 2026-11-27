@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local GameRules = require(ReplicatedStorage.Shared.GameRules)
 local Network = require(ReplicatedStorage.Shared.Network)
+local MapReferences = require(script.Parent.MapReferences)
 
 local RoundService = {}
 
@@ -129,16 +130,17 @@ local function loadCharacterAt(player: Player, spawnPart: BasePart?): boolean
 end
 
 local function loadSpawns()
-	local map = workspace:WaitForChild("Map")
-	local lobby = map:WaitForChild("Lobby")
-	local lobbyInstance = lobby:WaitForChild("Spawn")
-	assert(lobbyInstance:IsA("BasePart"), "Map.Lobby.Spawn must be a BasePart")
+	local map = MapReferences.getMap()
+	local lobby = MapReferences.getLobby(map)
+	local lobbyInstance = lobby:FindFirstChild("Spawn")
+	assert(lobbyInstance and lobbyInstance:IsA("BasePart"), "Map.Lobby.Spawn must be a BasePart")
 	lobbySpawn = lobbyInstance
 
-	local manor = map:WaitForChild("Manor")
-	local spawns = manor:WaitForChild("Spawns")
-	local monsterInstance = spawns:WaitForChild("Monster")
-	assert(monsterInstance:IsA("BasePart"), "Map.Manor.Spawns.Monster must be a BasePart")
+	local manor = MapReferences.getManor(map)
+	local spawns = manor:FindFirstChild("Spawns")
+	assert(spawns and spawns:IsA("Folder"), "Map.Manor.Spawns must be a Folder")
+	local monsterInstance = spawns:FindFirstChild("Monster")
+	assert(monsterInstance and monsterInstance:IsA("BasePart"), "Map.Manor.Spawns.Monster must be a BasePart")
 	monsterSpawn = monsterInstance
 
 	table.clear(survivorSpawns)

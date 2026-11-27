@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MapReferences = require(script.Parent.MapReferences)
 
 local DoorService = {}
 
@@ -60,7 +61,9 @@ end
 
 function DoorService.start(roundService: any)
 	round = roundService
-	local geometry = workspace:WaitForChild("Map"):WaitForChild("Manor"):WaitForChild("Geometry")
+	local manor = MapReferences.getManor(MapReferences.getMap())
+	local geometry = manor:FindFirstChild("Geometry")
+	assert(geometry and geometry:IsA("Folder"), "Manor.Geometry must be a Folder")
 
 	for _, instance in geometry:GetChildren() do
 		if instance:IsA("BasePart") and string.match(instance.Name, "^Door_") then

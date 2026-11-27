@@ -3,7 +3,7 @@
 ## En cours
 - [ ] Validation multijoueur avec plusieurs joueurs dans Roblox Studio
 - [ ] Activer et confirmer `Workspace.PlayerScriptsUseInputActionSystem` dans le projet Studio
-- [ ] Nettoyer dans Studio les anciens scripts et le dossier IAS du prototype précédent
+- [ ] Sauvegarder dans le place Studio le nettoyage ciblé autorisé des anciens scripts, remotes, contextes IAS et doublons de carte non gérés par Rojo
 
 ## À faire
 - [ ] Vérifier en playtest les espaces, les portes, la sortie et la progression complète des objectifs

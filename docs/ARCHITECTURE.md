@@ -20,6 +20,7 @@ Ajoute ici chaque système important (diagramme ou liste) quand il est créé.
 - `RoomService` transforme une pièce à la fois après une période sans observation directe ni joueur proche.
 - `MissionService` gère les objets et ProximityPrompts créés côté serveur; `MissionRules` porte l'inventaire partagé et l'ordre des objectifs en logique pure testée avec Lune.
 - `DoorService` ajoute des portes ouvrables à la géométrie Rojo et vérifie côté serveur rôle, manche, distance, visibilité et fréquence.
+- `MapReferences` choisit les dossiers `Lobby` et `Manor` contenant les marqueurs attendus du contenu Rojo, afin que d'anciens dossiers homonymes ne bloquent pas le démarrage.
 - `Network.luau` centralise les RemoteEvents; le client ne transmet que des intentions, jamais les résultats ni les identités.
 - `Inputs.model.json` décrit les actions Roblox Input Action System dans `ReplicatedStorage.Inputs`; le client utilise ce contexte partagé sans le cloner.
 

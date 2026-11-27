@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local MapReferences = require(script.Parent.MapReferences)
 
 local RoomService = {}
 
@@ -84,8 +85,7 @@ end
 
 function RoomService.start(roundService: any)
 	round = roundService
-	local map = workspace:WaitForChild("Map")
-	local manor = map:WaitForChild("Manor")
+	local manor = MapReferences.getManor(MapReferences.getMap())
 
 	for _, roomName in { "Hall", "Salon", "Library", "Kitchen", "Storage" } do
 		local room = manor:FindFirstChild(roomName)
@@ -113,7 +113,7 @@ function RoomService.start(roundService: any)
 			for roomName, state in roomState do
 				local room = manor:FindFirstChild(roomName)
 				local center = room and room:FindFirstChild("Center")
-				if room and center and center:IsA("BasePart") then
+				if room and room:IsA("Folder") and center and center:IsA("BasePart") then
 					local observed = false
 					local playerNearby = false
 					for _, player in Players:GetPlayers() do
