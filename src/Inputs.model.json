@@ -1,0 +1,84 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "Gameplay",
+      "className": "InputContext",
+      "properties": {
+        "Enabled": true,
+        "Priority": 1000,
+        "Sink": false
+      },
+      "children": [
+        {
+          "name": "Sprint",
+          "className": "InputAction",
+          "properties": { "Type": { "Enum": 0 } },
+          "children": [
+            {
+              "name": "LeftShift",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 304 } }
+            },
+            {
+              "name": "RightShift",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 303 } }
+            },
+            {
+              "name": "GamepadSprint",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 1009 } }
+            },
+            {
+              "name": "Touch",
+              "className": "InputBinding"
+            }
+          ]
+        },
+        {
+          "name": "Transform",
+          "className": "InputAction",
+          "properties": { "Type": { "Enum": 0 } },
+          "children": [
+            {
+              "name": "Keyboard",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 116 } }
+            },
+            {
+              "name": "Gamepad",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 1001 } }
+            },
+            {
+              "name": "Touch",
+              "className": "InputBinding"
+            }
+          ]
+        },
+        {
+          "name": "Attack",
+          "className": "InputAction",
+          "properties": { "Type": { "Enum": 0 } },
+          "children": [
+            {
+              "name": "Mouse",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 1026 } }
+            },
+            {
+              "name": "Gamepad",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 1006 } }
+            },
+            {
+              "name": "Touch",
+              "className": "InputBinding"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

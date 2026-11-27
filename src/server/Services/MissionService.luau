@@ -2,43 +2,131 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local MissionRules = require(ReplicatedStorage.Shared.MissionRules)
 local Network = require(ReplicatedStorage.Shared.Network)
 
 local MissionService = {}
 
-local round: any = nil
-local fusesInstalled = 0
-local cardsInstalled = 0
-local coresInstalled = 0
-local objects: { [string]: BasePart } = {}
+type MissionState = MissionRules.MissionState
+type ItemDefinition = { position: Vector3, color: Color3 }
 
-local function makeObject(name: string, position: Vector3, color: Color3)
-	local existing = objects[name]
-	if existing and existing.Parent then
-		return existing
+local round: any = nil
+local state: MissionState = MissionRules.newState()
+local objects: { [string]: BasePart } = {}
+local folder: Folder? = nil
+local vaultDoor: BasePart? = nil
+local exitDoor: BasePart? = nil
+local closedVaultCFrame: CFrame? = nil
+local closedExitCFrame: CFrame? = nil
+local lastInteractionAt: { [Player]: number } = {}
+local handleInteraction: (Player, string) -> ()
+
+local itemDefinitions: { [string]: ItemDefinition } = Config.MissionItems
+
+local function sendToast(player: Player, message: string)
+	Network.get("Toast"):FireClient(player, message)
+end
+
+local function getSnapshot(): MissionState
+	return {
+		fuseInventory = state.fuseInventory,
+		cardInventory = state.cardInventory,
+		coreInventory = state.coreInventory,
+		fusesCollected = state.fusesCollected,
+		cardsCollected = state.cardsCollected,
+		coresCollected = state.coresCollected,
+		powerRestored = state.powerRestored,
+		vaultUnlocked = state.vaultUnlocked,
+		exitPowered = state.exitPowered,
+	}
+end
+
+local function broadcastState()
+	Network.get("MissionState"):FireAllClients(getSnapshot())
+end
+
+local function kindForObject(name: string): MissionRules.ItemKind?
+	if string.match(name, "^Fuse%d$") then
+		return "Fuse"
+	elseif string.match(name, "^Card%d$") then
+		return "Card"
+	elseif string.match(name, "^Core%d$") then
+		return "Core"
 	end
+	return nil
+end
+
+local function updatePromptAvailability()
+	for name, part in objects do
+		local prompt = part:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			if string.match(name, "^Card%d$") or name == "VaultPanel" then
+				prompt.Enabled = state.powerRestored
+			elseif string.match(name, "^Core%d$") or name == "ExitTerminal" then
+				prompt.Enabled = state.vaultUnlocked
+			elseif name == "FusePanel" then
+				prompt.Enabled = not state.powerRestored
+			else
+				prompt.Enabled = true
+			end
+		end
+	end
+end
+
+local function createObject(name: string, definition: ItemDefinition)
+	local parent = folder
+	if not parent then
+		return
+	end
+
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
 	part.Size = Vector3.new(3, 3, 3)
-	part.Position = position
-	part.Color = color
+	part.Position = definition.position
+	part.Color = definition.color
+	part.Material = Enum.Material.Neon
 	part:SetAttribute("InteractKind", name)
-	part.Parent = workspace:WaitForChild("Map")
+	part.Parent = parent
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Interact"
-	prompt.ActionText = "Utiliser"
+	prompt.ActionText = if kindForObject(name) then "Récupérer" else "Installer"
 	prompt.ObjectText = name
-	prompt.HoldDuration = 0.35
-	prompt.MaxActivationDistance = 12
+	prompt.HoldDuration = Config.InteractionHoldDuration
+	prompt.MaxActivationDistance = Config.InteractionDistance
+	prompt.RequiresLineOfSight = true
 	prompt.Parent = part
 	prompt.Triggered:Connect(function(player)
-		Network.get("RequestInteract"):FireClient(player, name)
+		handleInteraction(player, name)
 	end)
+
 	objects[name] = part
-	return part
+end
+
+local function openDoor(door: BasePart?)
+	if not door then
+		return
+	end
+	door.CanCollide = false
+	door.CanTouch = false
+	TweenService:Create(door, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = door.CFrame + Vector3.new(0, door.Size.Y + 2, 0),
+		Transparency = 0.45,
+	}):Play()
+end
+
+local function closeDoor(door: BasePart?, closedCFrame: CFrame?)
+	if not door or not closedCFrame then
+		return
+	end
+	door.CFrame = closedCFrame
+	door.Transparency = 0
+	door.CanCollide = true
+	door.CanTouch = true
 end
 
 local function distanceTo(player: Player, part: BasePart): number?
@@ -52,167 +140,183 @@ end
 local function hasLineOfSight(player: Player, part: BasePart): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
+	if not character or not root or not root:IsA("BasePart") then
 		return false
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = if character then { character } else {}
+	params.FilterDescendantsInstances = { character }
 	params.IgnoreWater = true
-	local direction = part.Position - root.Position
-	local result = workspace:Raycast(root.Position, direction, params)
+	local result = workspace:Raycast(root.Position, part.Position - root.Position, params)
 	return result == nil or result.Instance == part or result.Instance:IsDescendantOf(part)
 end
 
-local function broadcastMissions()
-	local payload = table.concat({
-		tostring(fusesInstalled),
-		tostring(cardsInstalled),
-		tostring(coresInstalled),
-		if fusesInstalled >= 3 then "1" else "0",
-		if cardsInstalled >= 3 then "1" else "0",
-		if coresInstalled >= 3 then "1" else "0",
-	}, "|")
-	for _, player in Players:GetPlayers() do
-		player:SetAttribute("MissionProgress", payload)
+handleInteraction = function(player: Player, objectName: string)
+	if
+		round.getState() ~= "Playing"
+		or not round.isRole(player, "Survivor")
+		or not round.isAlive(player)
+		or player:GetAttribute("Escaped") == true
+	then
+		return
 	end
+
+	local now = workspace:GetServerTimeNow()
+	if now - (lastInteractionAt[player] or 0) < 0.25 then
+		return
+	end
+
+	local part = objects[objectName]
+	if not part or not part.Parent then
+		return
+	end
+	local distance = distanceTo(player, part)
+	if not distance or distance > Config.InteractionDistance + 1 or not hasLineOfSight(player, part) then
+		return
+	end
+	lastInteractionAt[player] = now
+
+	if kindForObject(objectName) then
+		local collected = false
+		if string.match(objectName, "^Fuse%d$") then
+			collected = MissionRules.collect(state, "Fuse", Config.MissionItemCount)
+		elseif string.match(objectName, "^Card%d$") then
+			collected = MissionRules.collect(state, "Card", Config.MissionItemCount)
+		elseif string.match(objectName, "^Core%d$") then
+			collected = MissionRules.collect(state, "Core", Config.MissionItemCount)
+		end
+		if not collected then
+			sendToast(player, "Cet objet n'est pas encore accessible.")
+			return
+		end
+		part:Destroy()
+		objects[objectName] = nil
+		sendToast(player, `Objet récupéré: {string.gsub(objectName, "%d", "")}. Progression partagée.`)
+	else
+		local activated = false
+		if objectName == "FusePanel" then
+			activated = MissionRules.activate(state, "FusePanel", Config.MissionItemCount)
+		elseif objectName == "VaultPanel" then
+			activated = MissionRules.activate(state, "VaultPanel", Config.MissionItemCount)
+		elseif objectName == "ExitTerminal" then
+			activated = MissionRules.activate(state, "ExitTerminal", Config.MissionItemCount)
+		end
+		if not activated then
+			sendToast(player, "Il manque des éléments ou une mission préalable.")
+			return
+		end
+
+		if objectName == "VaultPanel" then
+			openDoor(vaultDoor)
+			sendToast(player, "Le passage vers le caveau est ouvert.")
+		elseif objectName == "ExitTerminal" then
+			openDoor(exitDoor)
+			sendToast(player, "La sortie principale est ouverte.")
+		else
+			sendToast(player, "Le courant est rétabli. Les cartes sont accessibles.")
+		end
+	end
+
+	updatePromptAvailability()
+	broadcastState()
+end
+
+local function markEscaped(player: Player, character: Model)
+	if
+		round.getState() ~= "Playing"
+		or not round.isRole(player, "Survivor")
+		or not round.isAlive(player)
+		or player:GetAttribute("Escaped") == true
+		or not MissionRules.isExitUnlocked(state)
+	then
+		return
+	end
+
+	player:SetAttribute("Escaped", true)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.Anchored = true
+	end
+	sendToast(player, "Vous avez atteint la sortie.")
 end
 
 function MissionService.reset()
-	fusesInstalled = 0
-	cardsInstalled = 0
-	coresInstalled = 0
-	for _, player in Players:GetPlayers() do
-		player:SetAttribute("Fuses", 0 :: any)
-		player:SetAttribute("Cards", 0 :: any)
-		player:SetAttribute("Cores", 0 :: any)
-		player:SetAttribute("Escaped", false)
+	if folder then
+		folder:ClearAllChildren()
 	end
-	makeObject("Fuse1", Vector3.new(-35, 3, -145), Color3.fromRGB(220, 180, 60))
-	makeObject("Fuse2", Vector3.new(55, 3, -205), Color3.fromRGB(220, 180, 60))
-	makeObject("Fuse3", Vector3.new(-65, 3, -260), Color3.fromRGB(220, 180, 60))
-	makeObject("FusePanel", Vector3.new(0, 3, -210), Color3.fromRGB(90, 120, 90))
-	makeObject("Card1", Vector3.new(75, 3, -145), Color3.fromRGB(70, 160, 210))
-	makeObject("Card2", Vector3.new(-75, 3, -230), Color3.fromRGB(70, 160, 210))
-	makeObject("Card3", Vector3.new(45, 3, -270), Color3.fromRGB(70, 160, 210))
-	makeObject("VaultPanel", Vector3.new(75, 3, -210), Color3.fromRGB(70, 100, 160))
-	makeObject("Core1", Vector3.new(-25, 3, -270), Color3.fromRGB(170, 90, 210))
-	makeObject("Core2", Vector3.new(25, 3, -155), Color3.fromRGB(170, 90, 210))
-	makeObject("Core3", Vector3.new(-80, 3, -175), Color3.fromRGB(170, 90, 210))
-	makeObject("ExitTerminal", Vector3.new(0, 3, -280), Color3.fromRGB(180, 70, 70))
-	broadcastMissions()
+	table.clear(objects)
+	state = MissionRules.newState()
+	closeDoor(vaultDoor, closedVaultCFrame)
+	closeDoor(exitDoor, closedExitCFrame)
+	if folder then
+		for name, definition in itemDefinitions do
+			createObject(name, definition)
+		end
+	end
+	updatePromptAvailability()
+	broadcastState()
 end
 
-function MissionService.isExitUnlocked(): boolean
-	return fusesInstalled >= 3 and cardsInstalled >= 3 and coresInstalled >= 3
+function MissionService.stop()
+	if folder then
+		folder:ClearAllChildren()
+	end
+	table.clear(objects)
+	table.clear(lastInteractionAt)
+	state = MissionRules.newState()
+	closeDoor(vaultDoor, closedVaultCFrame)
+	closeDoor(exitDoor, closedExitCFrame)
+	broadcastState()
+end
+
+function MissionService.getState(): MissionState
+	return getSnapshot()
 end
 
 function MissionService.start(roundService: any)
 	round = roundService
 
-	makeObject("Fuse1", Vector3.new(-35, 3, -145), Color3.fromRGB(220, 180, 60))
-	makeObject("Fuse2", Vector3.new(55, 3, -205), Color3.fromRGB(220, 180, 60))
-	makeObject("Fuse3", Vector3.new(-65, 3, -260), Color3.fromRGB(220, 180, 60))
-	makeObject("FusePanel", Vector3.new(0, 3, -210), Color3.fromRGB(90, 120, 90))
+	local map = workspace:WaitForChild("Map")
+	local manor = map:WaitForChild("Manor")
+	local missionFolder = map:FindFirstChild("MissionInteractables")
+	if not missionFolder then
+		missionFolder = Instance.new("Folder")
+		missionFolder.Name = "MissionInteractables"
+		missionFolder.Parent = map
+	end
+	assert(missionFolder:IsA("Folder"), "Map.MissionInteractables must be a Folder")
+	folder = missionFolder
 
-	makeObject("Card1", Vector3.new(75, 3, -145), Color3.fromRGB(70, 160, 210))
-	makeObject("Card2", Vector3.new(-75, 3, -230), Color3.fromRGB(70, 160, 210))
-	makeObject("Card3", Vector3.new(45, 3, -270), Color3.fromRGB(70, 160, 210))
-	makeObject("VaultPanel", Vector3.new(75, 3, -210), Color3.fromRGB(70, 100, 160))
+	local geometry = manor:WaitForChild("Geometry")
+	local vaultDoorInstance = geometry:WaitForChild("VaultDoor")
+	assert(vaultDoorInstance:IsA("BasePart"), "Manor.Geometry.VaultDoor must be a BasePart")
+	local vaultDoorPart = vaultDoorInstance :: BasePart
+	vaultDoor = vaultDoorPart
+	closedVaultCFrame = vaultDoorPart.CFrame
 
-	makeObject("Core1", Vector3.new(-25, 3, -270), Color3.fromRGB(170, 90, 210))
-	makeObject("Core2", Vector3.new(25, 3, -155), Color3.fromRGB(170, 90, 210))
-	makeObject("Core3", Vector3.new(-80, 3, -175), Color3.fromRGB(170, 90, 210))
-	makeObject("ExitTerminal", Vector3.new(0, 3, -280), Color3.fromRGB(180, 70, 70))
+	local exit = manor:WaitForChild("Exit")
+	local exitDoorInstance = exit:WaitForChild("ExitDoor")
+	assert(exitDoorInstance:IsA("BasePart"), "Manor.Exit.ExitDoor must be a BasePart")
+	local exitDoorPart = exitDoorInstance :: BasePart
+	exitDoor = exitDoorPart
+	closedExitCFrame = exitDoorPart.CFrame
 
-	Network.get("RequestInteract").OnServerEvent:Connect(function(player)
-		if round.getState() ~= "Playing" or not round.isRole(player, "Survivor") or not round.isAlive(player) then
-			return
-		end
-
-		local nearbyKind: string? = nil
-		for kind, part in objects do
-			local distance = distanceTo(player, part)
-			if distance and distance <= 14 and hasLineOfSight(player, part) then
-				nearbyKind = kind
-				break
-			end
-		end
-		if not nearbyKind then
-			return
-		end
-
-		if string.match(nearbyKind, "^Fuse%d$") then
-			local count = tonumber(player:GetAttribute("Fuses")) or 0
-			player:SetAttribute("Fuses", count + 1)
-			objects[nearbyKind]:Destroy()
-			objects[nearbyKind] = nil
-			Network.get("Toast"):FireClient(player, "Fusible récupéré.")
-		elseif nearbyKind == "FusePanel" then
-			if (tonumber(player:GetAttribute("Fuses")) or 0) >= 3 then
-				player:SetAttribute("Fuses", 0)
-				fusesInstalled = 3
-				broadcastMissions()
-				Network.get("Toast"):FireClient(player, "Courant rétabli.")
-			else
-				Network.get("Toast"):FireClient(player, "Il faut 3 fusibles.")
-			end
-		elseif string.match(nearbyKind, "^Card%d$") then
-			local count = tonumber(player:GetAttribute("Cards")) or 0
-			player:SetAttribute("Cards", count + 1)
-			objects[nearbyKind]:Destroy()
-			objects[nearbyKind] = nil
-			Network.get("Toast"):FireClient(player, "Carte d'accès récupérée.")
-		elseif nearbyKind == "VaultPanel" then
-			if fusesInstalled >= 3 and (tonumber(player:GetAttribute("Cards")) or 0) >= 3 then
-				player:SetAttribute("Cards", 0)
-				cardsInstalled = 3
-				broadcastMissions()
-				Network.get("Toast"):FireClient(player, "Accès sécurisé débloqué.")
-			else
-				Network.get("Toast"):FireClient(player, "Rétablissez le courant puis récupérez 3 cartes.")
-			end
-		elseif string.match(nearbyKind, "^Core%d$") then
-			local count = tonumber(player:GetAttribute("Cores")) or 0
-			player:SetAttribute("Cores", count + 1)
-			objects[nearbyKind]:Destroy()
-			objects[nearbyKind] = nil
-			Network.get("Toast"):FireClient(player, "Module nécessaire récupéré.")
-		elseif nearbyKind == "ExitTerminal" then
-			if cardsInstalled >= 3 and (tonumber(player:GetAttribute("Cores")) or 0) >= 3 then
-				player:SetAttribute("Cores", 0)
-				coresInstalled = 3
-				broadcastMissions()
-				Network.get("Toast"):FireClient(player, "Sortie principale activée.")
-			else
-				Network.get("Toast"):FireClient(player, "L'accès sécurisé et les 3 modules sont requis.")
-			end
+	local exitZoneInstance = geometry:WaitForChild("ExitZone")
+	assert(exitZoneInstance:IsA("BasePart"), "Manor.Geometry.ExitZone must be a BasePart")
+	local exitZonePart = exitZoneInstance :: BasePart
+	exitZonePart.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if player and character then
+			markEscaped(player, character)
 		end
 	end)
 
-	local exitDoor = workspace:WaitForChild("Map"):WaitForChild("Manor"):WaitForChild("Exit"):WaitForChild("ExitDoor")
-	if exitDoor and exitDoor:IsA("BasePart") then
-		exitDoor.Touched:Connect(function(hit)
-			local character = hit.Parent
-			local player = Players:GetPlayerFromCharacter(character)
-			if
-				player
-				and round.isRole(player, "Survivor")
-				and round.isAlive(player)
-				and MissionService.isExitUnlocked()
-				and player:GetAttribute("Escaped") ~= true
-			then
-				player:SetAttribute("Escaped", true)
-				local root = character:FindFirstChild("HumanoidRootPart")
-				if root and root:IsA("BasePart") then
-					root.Anchored = true
-				end
-				Network.get("Toast"):FireClient(player, "Vous avez atteint la sortie.")
-			end
-		end)
-	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastInteractionAt[player] = nil
+	end)
 
-	broadcastMissions()
+	broadcastState()
 end
 
 return MissionService

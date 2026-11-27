@@ -5,6 +5,7 @@ local specs: { [string]: { [string]: (any) -> () } } = {
 	Economy = require("./Economy.spec"),
 	RemoteGuard = require("./RemoteGuard.spec"),
 	GameRules = require("./GameRules.spec"),
+	MissionRules = require("./MissionRules.spec"),
 	-- Add new spec files here.
 }
 

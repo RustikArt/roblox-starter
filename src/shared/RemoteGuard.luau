@@ -4,8 +4,22 @@
 
 local RemoteGuard = {}
 
+function RemoteGuard.isBoolean(value: unknown): boolean
+	return type(value) == "boolean"
+end
+
 function RemoteGuard.isFiniteNumber(value: unknown): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+function RemoteGuard.isFiniteVector3(value: unknown): boolean
+	if typeof(value) ~= "Vector3" then
+		return false
+	end
+	local vector = value :: Vector3
+	return RemoteGuard.isFiniteNumber(vector.X)
+		and RemoteGuard.isFiniteNumber(vector.Y)
+		and RemoteGuard.isFiniteNumber(vector.Z)
 end
 
 function RemoteGuard.isIntegerInRange(value: unknown, min: number, max: number): boolean

@@ -50,6 +50,7 @@ local function setVariantVisible(room: Folder, variantIndex: number)
 				if part:IsA("BasePart") then
 					part.Transparency = if visible then 0 else 1
 					part.CanCollide = visible
+					part.CanQuery = visible
 				end
 			end
 		end
@@ -64,11 +65,12 @@ local function isObserved(survivor: Player, center: BasePart): boolean
 	end
 
 	local distance = (head.Position - center.Position).Magnitude
-	if distance > 55 then
+	if distance > Config.RoomObservationDistance then
 		return false
 	end
 	local direction = (center.Position - head.Position)
-	if head.CFrame.LookVector:Dot(direction.Unit) < 0.35 then
+	local viewDirection = round.getLookDirection(survivor) or head.CFrame.LookVector
+	if viewDirection:Dot(direction.Unit) < 0.35 then
 		return false
 	end
 
@@ -119,7 +121,7 @@ function RoomService.start(roundService: any)
 							local character = player.Character
 							local root = character and character:FindFirstChild("HumanoidRootPart")
 							if root and root:IsA("BasePart") then
-								if (root.Position - center.Position).Magnitude < 24 then
+								if (root.Position - center.Position).Magnitude < Config.RoomSafetyDistance then
 									playerNearby = true
 								end
 							end

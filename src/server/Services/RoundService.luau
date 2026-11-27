@@ -9,66 +9,227 @@ local Network = require(ReplicatedStorage.Shared.Network)
 
 local RoundService = {}
 
-local state: any = "Waiting"
-local roundEndAt = 0
-local countdownEndAt = 0
+type Role = "Waiting" | "Spectator" | "Monster" | "Survivor"
+
+local state: GameRules.RoundState = "Waiting"
+local phaseEndsAt = 0
+local roundId = 0
 local monster: Player? = nil
-local roles: { [Player]: string } = {}
+local roles: { [Player]: Role } = {}
+local lookDirections: { [Player]: Vector3 } = {}
 local aliveSurvivors = 0
 local escapedSurvivors = 0
 local missionService: any = nil
-
+local doorService: any = nil
 local lobbySpawn: BasePart? = nil
-local function teleportToLobby(player: Player)
-	if player.Character and lobbySpawn then
-		local root = player.Character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			root.CFrame = lobbySpawn.CFrame + Vector3.new(0, 5, 0)
-		end
-	end
+local monsterSpawn: BasePart? = nil
+local survivorSpawns: { BasePart } = {}
+
+local function setNumberAttribute(player: Player, name: string, value: number)
+	player:SetAttribute(name, value)
 end
 
-local function resetCharacter(player: Player)
-	player:SetAttribute("Alive", true)
-	player:SetAttribute("Terror", 0)
-	player:SetAttribute("Stamina", Config.MaxStamina)
-	player:SetAttribute("Escaped", false)
-	if player.Character then
-		player:LoadCharacterAsync()
-	end
-end
-
-local function chooseMonster()
-	local candidates = Players:GetPlayers()
-	if #candidates == 0 then
-		return
-	end
-	local index = GameRules.chooseMonsterIndex(#candidates, math.random())
-	monster = candidates[index]
-	for _, player in candidates do
-		roles[player] = if player == monster then "Monster" else "Survivor"
-	end
+local function setRole(player: Player, role: Role)
+	roles[player] = role
 end
 
 local function broadcast()
 	local now = workspace:GetServerTimeNow()
-	local remaining = math.max(
-		0,
-		if state == "Playing" then roundEndAt - now else if state == "Countdown" then countdownEndAt - now else 0
-	)
+	local remaining = math.max(0, math.ceil(phaseEndsAt - now))
 	for _, player in Players:GetPlayers() do
-		local role = roles[player] or "None"
-		local payload = table.concat({
-			state,
-			tostring(math.ceil(remaining)),
-			role,
-			tostring(aliveSurvivors),
-			tostring(escapedSurvivors),
-			tostring(player:GetAttribute("Terror") or 0),
-			tostring(player:GetAttribute("Stamina") or Config.MaxStamina),
-		}, "|")
-		Network.get("State"):FireClient(player, payload)
+		local role = roles[player] or "Waiting"
+		Network.get("State"):FireClient(player, {
+			roundState = state,
+			remaining = remaining,
+			role = role,
+			aliveSurvivors = aliveSurvivors,
+			escapedSurvivors = escapedSurvivors,
+			terror = tonumber(player:GetAttribute("Terror")) or 0,
+			stamina = tonumber(player:GetAttribute("Stamina")) or Config.MaxStamina,
+			isAlive = player:GetAttribute("Alive") ~= false,
+		})
 	end
+end
+
+local function resetPlayerRoundAttributes(player: Player)
+	player:SetAttribute("Alive", true)
+	player:SetAttribute("Escaped", false)
+	player:SetAttribute("Sprinting", false)
+	player:SetAttribute("Transformed", false)
+	setNumberAttribute(player, "Terror", 0)
+	setNumberAttribute(player, "Stamina", Config.MaxStamina)
+end
+
+local function handleCharacterDeath(player: Player, character: Model)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+
+	humanoid.Died:Connect(function()
+		if player.Character ~= character then
+			return
+		end
+		if state == "Playing" then
+			if player:GetAttribute("Alive") ~= false then
+				player:SetAttribute("Alive", false)
+				player:SetAttribute("Sprinting", false)
+				if roles[player] == "Monster" then
+					RoundService.endRound("Survivors", "Le monstre est mort.")
+				end
+				broadcast()
+			end
+		else
+			task.delay(1, function()
+				if player.Parent == Players and player.Character == character then
+					task.spawn(function()
+						local ok, err = pcall(function()
+							player:LoadCharacterAsync()
+						end)
+						if not ok then
+							warn(`Could not respawn {player.Name} in lobby: {tostring(err)}`)
+						end
+					end)
+				end
+			end)
+		end
+	end)
+end
+
+local function placeCharacter(player: Player, spawnPart: BasePart?): boolean
+	local character = player.Character
+	if not character then
+		warn(`Character missing after load for {player.Name}`)
+		return false
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root or not root:IsA("BasePart") then
+		warn(`HumanoidRootPart missing after load for {player.Name}`)
+		return false
+	end
+	if spawnPart then
+		root.CFrame = spawnPart.CFrame + Vector3.new(0, 3, 0)
+	end
+	handleCharacterDeath(player, character)
+	return true
+end
+
+local function loadCharacterAt(player: Player, spawnPart: BasePart?): boolean
+	if player.Parent ~= Players then
+		return false
+	end
+	local ok, err = pcall(function()
+		player:LoadCharacterAsync()
+	end)
+	if not ok then
+		warn(`Could not load character for {player.Name}: {tostring(err)}`)
+		return false
+	end
+	return placeCharacter(player, spawnPart)
+end
+
+local function loadSpawns()
+	local map = workspace:WaitForChild("Map")
+	local lobby = map:WaitForChild("Lobby")
+	local lobbyInstance = lobby:WaitForChild("Spawn")
+	assert(lobbyInstance:IsA("BasePart"), "Map.Lobby.Spawn must be a BasePart")
+	lobbySpawn = lobbyInstance
+
+	local manor = map:WaitForChild("Manor")
+	local spawns = manor:WaitForChild("Spawns")
+	local monsterInstance = spawns:WaitForChild("Monster")
+	assert(monsterInstance:IsA("BasePart"), "Map.Manor.Spawns.Monster must be a BasePart")
+	monsterSpawn = monsterInstance
+
+	table.clear(survivorSpawns)
+	for _, instance in spawns:GetChildren() do
+		if instance:IsA("BasePart") and string.match(instance.Name, "^Survivor%d+$") then
+			table.insert(survivorSpawns, instance)
+		end
+	end
+	table.sort(survivorSpawns, function(left, right)
+		return left.Name < right.Name
+	end)
+	assert(#survivorSpawns >= Config.MaxPlayers - 1, "Map needs one survivor spawn per round slot")
+end
+
+local function shuffledPlayers(): { Player }
+	local candidates = Players:GetPlayers()
+	for index = #candidates, 2, -1 do
+		local swapIndex = math.random(1, index)
+		candidates[index], candidates[swapIndex] = candidates[swapIndex], candidates[index]
+	end
+	return candidates
+end
+
+local function beginRound()
+	if state ~= "Countdown" then
+		return
+	end
+
+	roundId += 1
+	local activeRoundId = roundId
+	local candidates = shuffledPlayers()
+	if not GameRules.canStart(#candidates, Config.MinPlayers) then
+		state = "Waiting"
+		phaseEndsAt = 0
+		return
+	end
+
+	local participantCount = math.min(#candidates, Config.MaxPlayers)
+	local monsterIndex = GameRules.chooseMonsterIndex(participantCount, math.random())
+	monster = nil
+	for index, player in candidates do
+		if index <= participantCount then
+			if index == monsterIndex then
+				monster = player
+				setRole(player, "Monster")
+			else
+				setRole(player, "Survivor")
+			end
+		else
+			setRole(player, "Spectator")
+		end
+	end
+	if not monster then
+		state = "Waiting"
+		phaseEndsAt = 0
+		return
+	end
+
+	state = "Preparing"
+	phaseEndsAt = 0
+	if doorService then
+		doorService.reset()
+	end
+	local survivorSpawnIndex = 0
+	for _, player in candidates do
+		if roles[player] == "Monster" then
+			resetPlayerRoundAttributes(player)
+			if not loadCharacterAt(player, monsterSpawn) then
+				RoundService.endRound("Survivors", "Impossible de charger le monstre.")
+				return
+			end
+		elseif roles[player] == "Survivor" then
+			survivorSpawnIndex += 1
+			resetPlayerRoundAttributes(player)
+			if not loadCharacterAt(player, survivorSpawns[survivorSpawnIndex]) then
+				player:SetAttribute("Alive", false)
+				warn(`Could not place survivor {player.Name} into round {activeRoundId}`)
+			end
+		else
+			player:SetAttribute("Alive", false)
+			if not loadCharacterAt(player, lobbySpawn) then
+				warn(`Could not load spectator {player.Name}`)
+			end
+		end
+		if roundId ~= activeRoundId or RoundService.getState() ~= "Preparing" then
+			return
+		end
+	end
+
+	phaseEndsAt = workspace:GetServerTimeNow() + Config.PreparationSeconds
+	broadcast()
 end
 
 function RoundService.isRole(player: Player, role: string): boolean
@@ -80,68 +241,98 @@ function RoundService.isAlive(player: Player): boolean
 end
 
 function RoundService.getState(): GameRules.RoundState
-	return state :: GameRules.RoundState
+	return state
 end
 
 function RoundService.getMonster(): Player?
 	return monster
 end
 
+function RoundService.setLookDirection(player: Player, direction: Vector3)
+	if state == "Playing" and roles[player] == "Survivor" and player.Parent == Players then
+		lookDirections[player] = direction
+	end
+end
+
+function RoundService.getLookDirection(player: Player): Vector3?
+	return lookDirections[player]
+end
+
 function RoundService.endRound(winners: "Monster" | "Survivors", reason: string)
-	if state == "Ended" then
+	if state == "Ended" or state == "Waiting" then
 		return
 	end
+	roundId += 1
 	state = "Ended"
-	roundEndAt = 0
-	local message = if winners == "Survivors" then "Les survivants s'échappent." else "Le monstre gagne."
-	if reason ~= "" then
-		message ..= ` {reason}`
+	phaseEndsAt = workspace:GetServerTimeNow() + Config.EndSeconds
+	if missionService then
+		missionService.stop()
 	end
 	for _, player in Players:GetPlayers() do
-		Network.get("Toast"):FireClient(player, message)
+		player:SetAttribute("Sprinting", false)
+		player:SetAttribute("Transformed", false)
+		Network.get("Toast"):FireClient(
+			player,
+			if winners == "Survivors" then "Victoire des survivants. " .. reason else "Victoire du monstre. " .. reason
+		)
 	end
+	broadcast()
+
+	local endedRoundId = roundId
 	task.delay(Config.EndSeconds, function()
-		if state == "Ended" then
-			state = "Waiting"
-			monster = nil
-			for _, player in Players:GetPlayers() do
-				roles[player] = "Survivor"
-				resetCharacter(player)
-				teleportToLobby(player)
-			end
+		if RoundService.getState() ~= "Ended" or roundId ~= endedRoundId then
+			return
 		end
+		state = "Waiting"
+		phaseEndsAt = 0
+		monster = nil
+		aliveSurvivors = 0
+		escapedSurvivors = 0
+		for _, player in Players:GetPlayers() do
+			setRole(player, "Waiting")
+			resetPlayerRoundAttributes(player)
+			lookDirections[player] = nil
+			task.spawn(function()
+				loadCharacterAt(player, lobbySpawn)
+			end)
+		end
+		broadcast()
 	end)
 end
 
-function RoundService.start(services: { monster: any, mission: any, room: any })
+function RoundService.start(services: { doors: any, mission: any })
 	missionService = services.mission
-
-	local map = workspace:WaitForChild("Map")
-	local lobby = map:WaitForChild("Lobby")
-	lobbySpawn = lobby:FindFirstChild("Spawn") :: BasePart?
-
-	for _, player in Players:GetPlayers() do
-		resetCharacter(player)
-		roles[player] = "Survivor"
-	end
+	doorService = services.doors
+	Players.CharacterAutoLoads = false
+	loadSpawns()
 
 	Players.PlayerAdded:Connect(function(player)
-		resetCharacter(player)
-		if state == "Preparing" or state == "Playing" or state == "Ended" then
-			roles[player] = "None"
+		setRole(player, if state == "Waiting" or state == "Countdown" then "Waiting" else "Spectator")
+		resetPlayerRoundAttributes(player)
+		if state ~= "Waiting" and state ~= "Countdown" then
 			player:SetAttribute("Alive", false)
-		else
-			roles[player] = "Survivor"
 		end
-		task.defer(teleportToLobby, player)
+		task.spawn(function()
+			loadCharacterAt(player, lobbySpawn)
+		end)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
+		local wasMonster = player == monster
 		roles[player] = nil
-		if player == monster and state ~= "Waiting" and state ~= "Ended" then
+		lookDirections[player] = nil
+		if wasMonster and state ~= "Waiting" and state ~= "Ended" then
 			RoundService.endRound("Survivors", "Le monstre a quitté la partie.")
 		end
 	end)
+
+	for _, player in Players:GetPlayers() do
+		setRole(player, "Waiting")
+		resetPlayerRoundAttributes(player)
+		task.spawn(function()
+			loadCharacterAt(player, lobbySpawn)
+		end)
+	end
 
 	task.spawn(function()
 		local broadcastTimer = 0
@@ -152,52 +343,36 @@ function RoundService.start(services: { monster: any, mission: any, room: any })
 
 			if state == "Waiting" and GameRules.canStart(playerCount, Config.MinPlayers) then
 				state = "Countdown"
-				countdownEndAt = now + Config.LobbyCountdown
+				phaseEndsAt = now + Config.LobbyCountdown
 			elseif state == "Countdown" and playerCount < Config.MinPlayers then
 				state = "Waiting"
-			elseif state == "Countdown" and now >= countdownEndAt then
-				chooseMonster()
-				state = "Preparing"
-				for _, player in Players:GetPlayers() do
-					resetCharacter(player)
-					if roles[player] == "Monster" then
-						player:SetAttribute("Transformed", false)
-					end
-					if player.Character then
-						local root = player.Character:FindFirstChild("HumanoidRootPart")
-						if root and root:IsA("BasePart") then
-							local offset = Vector3.new(math.random(-45, 45), 5, math.random(-220, -140))
-							root.CFrame = CFrame.new(offset)
-						end
-					end
+				phaseEndsAt = 0
+			elseif state == "Countdown" and now >= phaseEndsAt then
+				task.spawn(beginRound)
+			elseif state == "Preparing" and now >= phaseEndsAt and phaseEndsAt > 0 then
+				state = "Playing"
+				phaseEndsAt = now + Config.RoundSeconds
+				if missionService then
+					missionService.reset()
 				end
-				task.delay(Config.PreparationSeconds, function()
-					if RoundService.getState() == "Preparing" then
-						state = "Playing"
-						roundEndAt = workspace:GetServerTimeNow() + Config.RoundSeconds
-						if missionService then
-							missionService.reset()
-						end
-					end
-				end)
+				broadcast()
 			elseif state == "Playing" then
 				aliveSurvivors = 0
 				escapedSurvivors = 0
 				for _, player in Players:GetPlayers() do
-					if roles[player] == "Survivor" then
-						if player:GetAttribute("Alive") ~= false then
-							aliveSurvivors += 1
-							if player:GetAttribute("Escaped") == true then
-								escapedSurvivors += 1
-							end
+					if roles[player] == "Survivor" and player:GetAttribute("Alive") ~= false then
+						aliveSurvivors += 1
+						if player:GetAttribute("Escaped") == true then
+							escapedSurvivors += 1
 						end
 					end
 				end
+
 				if aliveSurvivors == 0 then
-					RoundService.endRound("Monster", "Tous les survivants sont morts.")
-				elseif escapedSurvivors > 0 and GameRules.hasEscaped(aliveSurvivors, escapedSurvivors) then
-					RoundService.endRound("Survivors", "Tout le groupe a atteint la sortie.")
-				elseif now >= roundEndAt then
+					RoundService.endRound("Monster", "Tous les survivants sont morts ou partis.")
+				elseif GameRules.hasEscaped(aliveSurvivors, escapedSurvivors) then
+					RoundService.endRound("Survivors", "Tous les survivants encore en vie ont fui.")
+				elseif now >= phaseEndsAt then
 					RoundService.endRound("Monster", "Le temps est écoulé.")
 				end
 			end

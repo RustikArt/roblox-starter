@@ -15,8 +15,12 @@
 Ajoute ici chaque système important (diagramme ou liste) quand il est créé.
 
 ## Prototype Manifeste de Whispers
-- `RoundService` autorise les états Waiting, Countdown, Preparing, Playing et Ended, attribue un monstre et gère les conditions de victoire.
-- `MonsterService` valide transformation, course, attaque au contact et terreur via la direction de la tête, la distance et les Raycast.
+- `RoundService` orchestre Waiting, Countdown, Preparing, Playing et Ended, attribue un monstre sans révéler les rôles aux autres joueurs, place jusqu'à cinq participants et vérifie les conditions de manche.
+- `MonsterService` valide transformation, sprint, attaque au contact et terreur via rôle, état, fréquence, direction, distance et Raycast.
 - `RoomService` transforme une pièce à la fois après une période sans observation directe ni joueur proche.
-- `MissionService` valide les récupérations, les installations et l'accès à la sortie côté serveur.
+- `MissionService` gère les objets et ProximityPrompts créés côté serveur; `MissionRules` porte l'inventaire partagé et l'ordre des objectifs en logique pure testée avec Lune.
+- `DoorService` ajoute des portes ouvrables à la géométrie Rojo et vérifie côté serveur rôle, manche, distance, visibilité et fréquence.
 - `Network.luau` centralise les RemoteEvents; le client ne transmet que des intentions, jamais les résultats ni les identités.
+- `Inputs.model.json` décrit les actions Roblox Input Action System pour clavier, manette et boutons tactiles associés au HUD; le client clone ce contexte dans `PlayerScripts` pour l'activer pour le joueur local.
+
+La carte est contenue dans `world/Map.model.json`; les contrôles IAS doivent aussi être activés dans les propriétés Workspace du projet Studio avant validation en jeu. Le test Lune/build ne remplace pas un playtest réel multijoueur.

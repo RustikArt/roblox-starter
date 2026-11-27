@@ -79,6 +79,273 @@
           }
         },
         {
+          "name": "Geometry",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "WestWall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 22, 220] },
+                "Position": { "Vector3": [-109, 11, -180] },
+                "Color": { "Color3": [0.22, 0.2, 0.19] }
+              }
+            },
+            {
+              "name": "EastWall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 22, 220] },
+                "Position": { "Vector3": [109, 11, -180] },
+                "Color": { "Color3": [0.22, 0.2, 0.19] }
+              }
+            },
+            {
+              "name": "NorthWall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [220, 22, 2] },
+                "Position": { "Vector3": [0, 11, -71] },
+                "Color": { "Color3": [0.22, 0.2, 0.19] }
+              }
+            },
+            {
+              "name": "SouthWallLeft",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [102, 22, 2] },
+                "Position": { "Vector3": [-59, 11, -289] },
+                "Color": { "Color3": [0.22, 0.2, 0.19] }
+              }
+            },
+            {
+              "name": "SouthWallRight",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [102, 22, 2] },
+                "Position": { "Vector3": [59, 11, -289] },
+                "Color": { "Color3": [0.22, 0.2, 0.19] }
+              }
+            },
+            {
+              "name": "NorthWestPartitionA",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 26] },
+                "Position": { "Vector3": [-35, 9.5, -200] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "NorthWestPartitionB",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 101] },
+                "Position": { "Vector3": [-35, 9.5, -122.5] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "NorthEastPartitionA",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 26] },
+                "Position": { "Vector3": [35, 9.5, -200] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "NorthEastPartitionB",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 101] },
+                "Position": { "Vector3": [35, 9.5, -122.5] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "SouthWestPartitionA",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 31] },
+                "Position": { "Vector3": [-35, 9.5, -272.5] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "SouthWestPartitionB",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 28] },
+                "Position": { "Vector3": [-35, 9.5, -229] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "SouthEastPartitionA",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 31] },
+                "Position": { "Vector3": [35, 9.5, -272.5] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "SouthEastPartitionB",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 18, 28] },
+                "Position": { "Vector3": [35, 9.5, -229] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "CrossWallA",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [31, 18, 2] },
+                "Position": { "Vector3": [-93.5, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "CrossWallB",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [54, 18, 2] },
+                "Position": { "Vector3": [-35, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "CrossWallC",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [54, 18, 2] },
+                "Position": { "Vector3": [35, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "CrossWallD",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [31, 18, 2] },
+                "Position": { "Vector3": [93.5, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "Door_HallSalon",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 12, 12] },
+                "Position": { "Vector3": [-35, 6, -180] },
+                "Color": { "Color3": [0.42, 0.24, 0.12] }
+              }
+            },
+            {
+              "name": "Door_HallLibrary",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 12, 12] },
+                "Position": { "Vector3": [35, 6, -180] },
+                "Color": { "Color3": [0.42, 0.24, 0.12] }
+              }
+            },
+            {
+              "name": "Door_KitchenHall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 12, 12] },
+                "Position": { "Vector3": [-35, 6, -250] },
+                "Color": { "Color3": [0.42, 0.24, 0.12] }
+              }
+            },
+            {
+              "name": "Door_StorageHall",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [2, 12, 12] },
+                "Position": { "Vector3": [35, 6, -250] },
+                "Color": { "Color3": [0.42, 0.24, 0.12] }
+              }
+            },
+            {
+              "name": "CrossWallSideLeft",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [16, 18, 2] },
+                "Position": { "Vector3": [-70, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "CrossWallSideRight",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [16, 18, 2] },
+                "Position": { "Vector3": [70, 9.5, -214] },
+                "Color": { "Color3": [0.28, 0.25, 0.23] }
+              }
+            },
+            {
+              "name": "VaultDoor",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [14, 18, 2] },
+                "Position": { "Vector3": [0, 9.5, -214] },
+                "Color": { "Color3": [0.34, 0.12, 0.1] }
+              }
+            },
+            {
+              "name": "ExitPlatform",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Size": { "Vector3": [36, 1, 30] },
+                "Position": { "Vector3": [0, 0, -304] },
+                "Color": { "Color3": [0.18, 0.18, 0.2] }
+              }
+            },
+            {
+              "name": "ExitZone",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [18, 8, 24] },
+                "Position": { "Vector3": [0, 4, -307] }
+              }
+            }
+          ]
+        },
+        {
           "name": "Hall",
           "className": "Folder",
           "children": [
@@ -164,6 +431,84 @@
           ]
         },
         {
+          "name": "Vault",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "Center",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [0, 4, -250] }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Spawns",
+          "className": "Folder",
+          "children": [
+            {
+              "name": "Monster",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [0, 0.5, -180] }
+              }
+            },
+            {
+              "name": "Survivor1",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [-70, 0.5, -180] }
+              }
+            },
+            {
+              "name": "Survivor2",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [70, 0.5, -180] }
+              }
+            },
+            {
+              "name": "Survivor3",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [-70, 0.5, -250] }
+              }
+            },
+            {
+              "name": "Survivor4",
+              "className": "Part",
+              "properties": {
+                "Anchored": true,
+                "Transparency": 1,
+                "CanCollide": false,
+                "Size": { "Vector3": [2, 2, 2] },
+                "Position": { "Vector3": [70, 0.5, -250] }
+              }
+            }
+          ]
+        },
+        {
           "name": "Exit",
           "className": "Folder",
           "children": [
@@ -172,8 +517,8 @@
               "className": "Part",
               "properties": {
                 "Anchored": true,
-                "Size": { "Vector3": [12, 12, 2] },
-                "Position": { "Vector3": [0, 6, -290] },
+                "Size": { "Vector3": [14, 22, 2] },
+                "Position": { "Vector3": [0, 11, -289] },
                 "Color": { "Color3": [0.25, 0.08, 0.08] }
               }
             }

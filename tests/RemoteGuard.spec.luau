@@ -2,6 +2,12 @@ local RemoteGuard = require("../src/shared/RemoteGuard")
 
 local spec = {}
 
+spec["boolean validation accepts only booleans"] = function(t)
+	t.equal(RemoteGuard.isBoolean(true), true)
+	t.equal(RemoteGuard.isBoolean(false), true)
+	t.equal(RemoteGuard.isBoolean(1), false)
+end
+
 spec["accepts integers in range"] = function(t)
 	t.equal(RemoteGuard.isIntegerInRange(5, 1, 10), true)
 end

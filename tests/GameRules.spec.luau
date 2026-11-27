@@ -24,6 +24,8 @@ end
 spec["escape requires every currently alive survivor"] = function(t: any)
 	t.truthy(GameRules.hasEscaped(3, 3))
 	t.truthy(not GameRules.hasEscaped(3, 2))
+	t.truthy(not GameRules.hasEscaped(2, 1))
+	t.truthy(not GameRules.hasEscaped(3, 0))
 	t.truthy(not GameRules.hasEscaped(0, 0))
 end
 

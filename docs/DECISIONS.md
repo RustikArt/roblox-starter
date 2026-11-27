@@ -17,3 +17,15 @@ Contexte : le premier jeu doit valider le gameplay plutôt que l'économie perma
 Décision : aucune progression ou donnée joueur n'est persistée; toutes les variables sont remises à zéro à chaque manche.
 Conséquences : moins de travail d'intégration, mais les joueurs perdent leur progression au serveur.
 Alternatives écartées : DataStore brut et fournisseur ProfileStore avant validation du gameplay.
+
+## ADR-0005 — ProximityPrompt et progression autoritaire côté serveur
+Contexte : l'ancien aller-retour client-serveur pour choisir une cible d'interaction multipliait les intentions réseau et exposait des validations redondantes.
+Décision : les objets de mission et portes possèdent des `ProximityPrompt` créés/traités par le serveur. Le serveur valide rôle, manche, état de vie, distance, visibilité, fréquence et progression; l'inventaire de mission est partagé et n'est jamais fourni par le client.
+Conséquences : moins de remotes d'interaction et une seule source d'autorité; les tests Lune couvrent les règles pures, tandis que le fonctionnement des prompts doit être confirmé dans Studio.
+Alternatives écartées : laisser le client choisir la cible ou annoncer la réussite d'une interaction.
+
+## ADR-0006 — Roblox Input Action System
+Contexte : les contrôles doivent couvrir clavier, manette et tactile sans maintenir plusieurs chemins d'entrée pour les mêmes actions.
+Décision : décrire Sprint, Transform et Attack dans `src/Inputs.model.json`, les gérer par Input Action System et associer les bindings tactiles à de petits boutons HUD.
+Conséquences : Workspace doit avoir `PlayerScriptsUseInputActionSystem` activé dans Studio; le comportement et la lisibilité des contrôles restent à vérifier en playtest sur chaque plateforme.
+Alternatives écartées : conserver une implémentation d'input distincte par périphérique.

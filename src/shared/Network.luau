@@ -1,22 +1,24 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Network = {}
 
 local REMOTE_NAMES = {
 	"State",
 	"Toast",
+	"MissionState",
 	"RequestTransform",
 	"RequestSprint",
 	"RequestAttack",
-	"RequestInteract",
-	"Prompt",
+	"UpdateLookDirection",
 }
 
 function Network.getFolder(): Folder
 	local existing = ReplicatedStorage:FindFirstChild("Remotes")
-	if existing and existing:IsA("Folder") then
+	if existing then
+		assert(existing:IsA("Folder"), "ReplicatedStorage.Remotes must be a Folder")
 		return existing
 	end
 
@@ -27,6 +29,7 @@ function Network.getFolder(): Folder
 end
 
 function Network.ensureRemotes(): Folder
+	assert(RunService:IsServer(), "Only the server may create remotes")
 	local folder = Network.getFolder()
 	for _, name in REMOTE_NAMES do
 		if not folder:FindFirstChild(name) then
@@ -39,8 +42,8 @@ function Network.ensureRemotes(): Folder
 end
 
 function Network.get(name: string): RemoteEvent
-	local folder = Network.ensureRemotes()
-	local remote = folder:FindFirstChild(name)
+	local folder = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = folder:WaitForChild(name)
 	assert(remote and remote:IsA("RemoteEvent"), `Missing remote: {name}`)
 	return remote
 end
