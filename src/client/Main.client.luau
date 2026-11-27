@@ -143,8 +143,26 @@ local sprintButton = makeTouchButton("SprintButton", "SPRINT", 0)
 local transformButton = makeTouchButton("TransformButton", "FORM", 61)
 local attackButton = makeTouchButton("AttackButton", "ATTAQUE", 122)
 
-local gameplayInputs = ReplicatedStorage:WaitForChild("Inputs"):WaitForChild("Gameplay"):Clone()
-gameplayInputs.Parent = player:WaitForChild("PlayerScripts")
+local function findGameplayContext(): InputContext?
+	for _, folder in ReplicatedStorage:GetChildren() do
+		if folder.Name == "Inputs" and folder:IsA("Folder") then
+			local context = folder:FindFirstChild("Gameplay")
+			if context and context:IsA("InputContext") then
+				return context
+			end
+		end
+	end
+	return nil
+end
+
+local gameplayInputs = findGameplayContext()
+local contextDeadline = os.clock() + 10
+while not gameplayInputs and os.clock() < contextDeadline do
+	task.wait(0.1)
+	gameplayInputs = findGameplayContext()
+end
+assert(gameplayInputs, "ReplicatedStorage.Inputs.Gameplay InputContext is missing")
+
 local sprintAction = gameplayInputs:WaitForChild("Sprint") :: InputAction
 local transformAction = gameplayInputs:WaitForChild("Transform") :: InputAction
 local attackAction = gameplayInputs:WaitForChild("Attack") :: InputAction

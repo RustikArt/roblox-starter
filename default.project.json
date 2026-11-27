@@ -1,6 +1,6 @@
 {
   "name": "Manor of Whispers",
-  "emitLegacyScripts": false,
+  "emitLegacyScripts": true,
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {

@@ -21,6 +21,6 @@ Ajoute ici chaque système important (diagramme ou liste) quand il est créé.
 - `MissionService` gère les objets et ProximityPrompts créés côté serveur; `MissionRules` porte l'inventaire partagé et l'ordre des objectifs en logique pure testée avec Lune.
 - `DoorService` ajoute des portes ouvrables à la géométrie Rojo et vérifie côté serveur rôle, manche, distance, visibilité et fréquence.
 - `Network.luau` centralise les RemoteEvents; le client ne transmet que des intentions, jamais les résultats ni les identités.
-- `Inputs.model.json` décrit les actions Roblox Input Action System pour clavier, manette et boutons tactiles associés au HUD; le client clone ce contexte dans `PlayerScripts` pour l'activer pour le joueur local.
+- `Inputs.model.json` décrit les actions Roblox Input Action System dans `ReplicatedStorage.Inputs`; le client utilise ce contexte partagé sans le cloner.
 
-La carte est contenue dans `world/Map.model.json`; les contrôles IAS doivent aussi être activés dans les propriétés Workspace du projet Studio avant validation en jeu. Le test Lune/build ne remplace pas un playtest réel multijoueur.
+La carte est contenue dans `world/Map.model.json`; `emitLegacyScripts` garde le client en LocalScript dans `StarterPlayerScripts`, évitant l'exécution double d'un Script client non legacy dans un conteneur template. Les contrôles IAS doivent aussi être activés dans les propriétés Workspace du projet Studio avant validation en jeu. Le test Lune/build ne remplace pas un playtest réel multijoueur.

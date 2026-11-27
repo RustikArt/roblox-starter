@@ -27,5 +27,5 @@ Alternatives écartées : laisser le client choisir la cible ou annoncer la réu
 ## ADR-0006 — Roblox Input Action System
 Contexte : les contrôles doivent couvrir clavier, manette et tactile sans maintenir plusieurs chemins d'entrée pour les mêmes actions.
 Décision : décrire Sprint, Transform et Attack dans `src/Inputs.model.json`, les gérer par Input Action System et associer les bindings tactiles à de petits boutons HUD.
-Conséquences : Workspace doit avoir `PlayerScriptsUseInputActionSystem` activé dans Studio; le comportement et la lisibilité des contrôles restent à vérifier en playtest sur chaque plateforme.
+Conséquences : Workspace doit avoir `PlayerScriptsUseInputActionSystem` activé dans Studio; le contexte est utilisé directement depuis ReplicatedStorage, et le LocalScript client conserve un RunContext legacy afin de ne pas s'exécuter à la fois dans StarterPlayerScripts et dans le PlayerScripts cloné. Le comportement des contrôles reste à vérifier en playtest sur chaque plateforme.
 Alternatives écartées : conserver une implémentation d'input distincte par périphérique.
