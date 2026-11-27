@@ -13,7 +13,6 @@ local function initializePlayer(player: Player)
 	player:SetAttribute("Alive", true)
 	player:SetAttribute("Escaped", false)
 	player:SetAttribute("Sprinting", false)
-	player:SetAttribute("Transformed", false)
 	setNumberAttribute(player, "Stamina", 100)
 	setNumberAttribute(player, "Terror", 0)
 end

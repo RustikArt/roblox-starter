@@ -2,7 +2,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -20,15 +23,13 @@ type RoundPayload = {
 }
 
 type MissionPayload = {
-	fuseInventory: number,
-	cardInventory: number,
-	coreInventory: number,
-	fusesCollected: number,
-	cardsCollected: number,
-	coresCollected: number,
-	powerRestored: boolean,
-	vaultUnlocked: boolean,
-	exitPowered: boolean,
+	houseItemsCollected: number,
+	houseItemsRequired: number,
+	boxPacked: boolean,
+	caveArtifactCollected: boolean,
+	caveItemsCollected: number,
+	caveItemsRequired: number,
+	caveObjectiveComplete: boolean,
 }
 
 local player = Players.LocalPlayer
@@ -36,16 +37,15 @@ local playerGui = player:WaitForChild("PlayerGui")
 local roundState = "Waiting"
 local currentRole = "Waiting"
 local alive = true
+local mapOpen = false
 local missionState: MissionPayload = {
-	fuseInventory = 0,
-	cardInventory = 0,
-	coreInventory = 0,
-	fusesCollected = 0,
-	cardsCollected = 0,
-	coresCollected = 0,
-	powerRestored = false,
-	vaultUnlocked = false,
-	exitPowered = false,
+	houseItemsCollected = 0,
+	houseItemsRequired = Config.HouseItemCount,
+	boxPacked = false,
+	caveArtifactCollected = false,
+	caveItemsCollected = 0,
+	caveItemsRequired = Config.CaveItemCount,
+	caveObjectiveComplete = false,
 }
 
 local gui = Instance.new("ScreenGui")
@@ -53,6 +53,54 @@ gui.Name = "ManorHUD"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.Parent = playerGui
+
+local moodGrade = Instance.new("ColorCorrectionEffect")
+moodGrade.Name = "RoundMood"
+moodGrade.Parent = Lighting
+local homeMusic = Instance.new("Sound")
+homeMusic.Name = "HomeMusic"
+homeMusic.SoundId = Config.HomeMusicSoundId
+homeMusic.Volume = 0.24
+homeMusic.Looped = false
+homeMusic.Parent = SoundService
+local homeMusicPlayed = false
+local lastMoodState = ""
+
+local function updateMood()
+	if lastMoodState == roundState then
+		return
+	end
+	lastMoodState = roundState
+	local target = if roundState == "Preparing"
+		then {
+			Brightness = 0.06,
+			Contrast = -0.02,
+			Saturation = 0.12,
+			TintColor = Color3.fromRGB(255, 227, 187),
+		}
+		elseif roundState == "Playing" then {
+			Brightness = -0.18,
+			Contrast = 0.14,
+			Saturation = -0.55,
+			TintColor = Color3.fromRGB(186, 198, 211),
+		}
+		else {
+			Brightness = 0,
+			Contrast = 0,
+			Saturation = 0,
+			TintColor = Color3.new(1, 1, 1),
+		}
+	TweenService:Create(moodGrade, TweenInfo.new(1.5), target):Play()
+	if roundState == "Preparing" and not homeMusicPlayed then
+		homeMusicPlayed = true
+		homeMusic:Play()
+	elseif roundState == "Waiting" or roundState == "Countdown" or roundState == "Playing" or roundState == "Ended" then
+		homeMusic:Stop()
+		if roundState == "Waiting" or roundState == "Ended" then
+			homeMusicPlayed = false
+		end
+	end
+end
 
 local function makeLabel(name: string, position: UDim2, size: UDim2, text: string, textSize: number): TextLabel
 	local result = Instance.new("TextLabel")
@@ -140,8 +188,51 @@ local function makeTouchButton(name: string, text: string, x: number): TextButto
 end
 
 local sprintButton = makeTouchButton("SprintButton", "SPRINT", 0)
-local transformButton = makeTouchButton("TransformButton", "FORM", 61)
+local mapButton = makeTouchButton("MapButton", "CARTE", 61)
 local attackButton = makeTouchButton("AttackButton", "ATTAQUE", 122)
+
+local mapPanel = Instance.new("Frame")
+mapPanel.Name = "MonsterMap"
+mapPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+mapPanel.Position = UDim2.fromScale(0.5, 0.52)
+mapPanel.Size = UDim2.fromOffset(320, 190)
+mapPanel.BackgroundColor3 = Color3.fromRGB(21, 22, 24)
+mapPanel.BackgroundTransparency = 0.08
+mapPanel.BorderSizePixel = 0
+mapPanel.Visible = false
+mapPanel.Parent = gui
+
+local mapTitle = Instance.new("TextLabel")
+mapTitle.Name = "Title"
+mapTitle.Size = UDim2.new(1, -24, 0, 40)
+mapTitle.Position = UDim2.fromOffset(12, 8)
+mapTitle.BackgroundTransparency = 1
+mapTitle.Font = Enum.Font.GothamBold
+mapTitle.Text = "CAVE — POINT DE TÉLÉPORTATION"
+mapTitle.TextColor3 = Color3.fromRGB(235, 230, 220)
+mapTitle.TextSize = 14
+mapTitle.Parent = mapPanel
+
+for index, label in { "A", "B", "C" } do
+	local destinationButton = Instance.new("TextButton")
+	destinationButton.Name = `Destination{label}`
+	destinationButton.Position = UDim2.fromOffset(18 + (index - 1) * 98, 70)
+	destinationButton.Size = UDim2.fromOffset(86, 74)
+	destinationButton.BackgroundColor3 = Color3.fromRGB(73, 78, 79)
+	destinationButton.BorderSizePixel = 0
+	destinationButton.Font = Enum.Font.GothamBold
+	destinationButton.Text = `ZONE {label}`
+	destinationButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	destinationButton.TextSize = 16
+	destinationButton.Parent = mapPanel
+	destinationButton.Activated:Connect(function()
+		if currentRole == "Monster" and roundState == "Playing" then
+			Network.get("RequestTeleport"):FireServer(index)
+			mapPanel.Visible = false
+			mapOpen = false
+		end
+	end)
+end
 
 local function findGameplayContext(): InputContext?
 	for _, folder in ReplicatedStorage:GetChildren() do
@@ -164,19 +255,15 @@ end
 assert(gameplayInputs, "ReplicatedStorage.Inputs.Gameplay InputContext is missing")
 
 local sprintAction = gameplayInputs:WaitForChild("Sprint") :: InputAction
-local transformAction = gameplayInputs:WaitForChild("Transform") :: InputAction
 local attackAction = gameplayInputs:WaitForChild("Attack") :: InputAction
+local mapAction = gameplayInputs:WaitForChild("Map") :: InputAction
 
 local sprintTouchBinding = sprintAction:WaitForChild("Touch") :: InputBinding
-local transformTouchBinding = transformAction:WaitForChild("Touch") :: InputBinding
 local attackTouchBinding = attackAction:WaitForChild("Touch") :: InputBinding
+local mapTouchBinding = mapAction:WaitForChild("Touch") :: InputBinding
 sprintTouchBinding.UIButton = sprintButton
-transformTouchBinding.UIButton = transformButton
 attackTouchBinding.UIButton = attackButton
-
-local function missionStatus(done: boolean): string
-	return if done then "✓ terminé" else "à faire"
-end
+mapTouchBinding.UIButton = mapButton
 
 local function updateHud(statePayload: RoundPayload?)
 	local remaining = if statePayload then statePayload.remaining else 0
@@ -185,36 +272,34 @@ local function updateHud(statePayload: RoundPayload?)
 	elseif roundState == "Countdown" then
 		statusLabel.Text = `Début de partie dans {remaining}s`
 	elseif roundState == "Preparing" then
-		statusLabel.Text = `Préparation — {remaining}s`
+		statusLabel.Text = `Maison — départ dans {remaining}s`
 	elseif roundState == "Playing" then
-		statusLabel.Text = `Manoir — {remaining // 60}:{string.format("%02d", remaining % 60)}`
+		statusLabel.Text = `Cave — {remaining // 60}:{string.format("%02d", remaining % 60)}`
 	elseif roundState == "Ended" then
 		statusLabel.Text = `Manche terminée — retour au lobby dans {remaining}s`
 	end
 
 	if currentRole == "Monster" then
-		roleLabel.Text = "MONSTRE — votre identité reste secrète sous forme humaine"
+		roleLabel.Text = "MONSTRE — vous contrôlez la créature"
 		objectivesLabel.Text = if roundState == "Playing"
-			then `CHASSE\nSurvivants vivants: {statePayload and statePayload.aliveSurvivors or 0}\n\nT: transformation\nClic / gâchette: attaque\nMaj / clic stick: sprint`
-			else "Votre rôle est caché jusqu'au début de la manche."
+			then `CHASSE\nSurvivants vivants: {statePayload and statePayload.aliveSurvivors or 0}\n\nClic / gâchette: attaquer\nM / CARTE: téléportation\nMaj / clic stick: sprint`
+			else "Le carton se prépare. La chasse commence dans la cave."
 	elseif currentRole == "Survivor" then
 		roleLabel.Text = if alive
-			then "SURVIVANT — coopérez et gardez un œil sur les autres"
+			then "SURVIVANT — trouvez les objets et évitez le regard"
 			else "ÉLIMINÉ — vous observez les survivants"
-		objectivesLabel.Text = `OBJECTIFS PARTAGÉS\n`
-			.. `1. Fusibles: {missionState.fusesCollected}/{Config.MissionItemCount} — {missionStatus(
-				missionState.powerRestored
-			)}\n`
-			.. `   Dans l'inventaire: {missionState.fuseInventory}\n`
-			.. `2. Cartes: {missionState.cardsCollected}/{Config.MissionItemCount} — {missionStatus(
-				missionState.vaultUnlocked
-			)}\n`
-			.. `   Dans l'inventaire: {missionState.cardInventory}\n`
-			.. `3. Modules: {missionState.coresCollected}/{Config.MissionItemCount} — {missionStatus(
-				missionState.exitPowered
-			)}\n`
-			.. `   Dans l'inventaire: {missionState.coreInventory}\n`
-			.. `ProximityPrompt: interagir`
+		if roundState == "Preparing" then
+			objectivesLabel.Text = `MAISON\n`
+				.. `Objets: {missionState.houseItemsCollected}/{missionState.houseItemsRequired}\n`
+				.. `Carton: {if missionState.boxPacked then "prêt" else "à remplir"}\n\n`
+				.. `Récupérez les objets puis rangez-les dans le carton.`
+		else
+			objectivesLabel.Text = `CAVE\n`
+				.. `Objet principal: {if missionState.caveArtifactCollected then "trouvé" else "à trouver"}\n`
+				.. `Objets: {missionState.caveItemsCollected}/{missionState.caveItemsRequired}\n`
+				.. `Sortie: {if missionState.caveObjectiveComplete then "ouverte" else "verrouillée"}\n\n`
+				.. `ProximityPrompt: interagir`
+		end
 	elseif currentRole == "Spectator" then
 		roleLabel.Text = "SPECTATEUR — vous rejoindrez la prochaine manche"
 		objectivesLabel.Text = "Vous pouvez observer le déroulement de la partie."
@@ -228,8 +313,12 @@ local function updateHud(statePayload: RoundPayload?)
 	terrorBar.Visible = isPlayingSurvivor and alive
 	staminaBar.Visible = roundState == "Playing" and (currentRole == "Survivor" or currentRole == "Monster")
 	sprintButton.Visible = isPlayingSurvivor or isPlayingMonster
-	transformButton.Visible = isPlayingMonster
+	mapButton.Visible = isPlayingMonster
 	attackButton.Visible = isPlayingMonster
+	mapPanel.Visible = mapOpen and isPlayingMonster
+	if not isPlayingMonster then
+		mapOpen = false
+	end
 
 	if statePayload then
 		terrorFill.Size = UDim2.fromScale(math.clamp(statePayload.terror / 100, 0, 1), 1)
@@ -243,6 +332,7 @@ Network.get("State").OnClientEvent:Connect(function(payload: RoundPayload)
 	roundState = payload.roundState
 	currentRole = payload.role
 	alive = payload.isAlive
+	updateMood()
 	updateHud(payload)
 end)
 
@@ -270,11 +360,14 @@ end)
 sprintAction.Released:Connect(function()
 	Network.get("RequestSprint"):FireServer(false)
 end)
-transformAction.Pressed:Connect(function()
-	Network.get("RequestTransform"):FireServer()
-end)
 attackAction.Pressed:Connect(function()
 	Network.get("RequestAttack"):FireServer()
+end)
+mapAction.Pressed:Connect(function()
+	if currentRole == "Monster" and roundState == "Playing" then
+		mapOpen = not mapOpen
+		mapPanel.Visible = mapOpen
+	end
 end)
 
 local cameraUpdateElapsed = 0

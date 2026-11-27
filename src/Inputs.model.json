@@ -37,27 +37,6 @@
           ]
         },
         {
-          "name": "Transform",
-          "className": "InputAction",
-          "properties": { "Type": { "Enum": 0 } },
-          "children": [
-            {
-              "name": "Keyboard",
-              "className": "InputBinding",
-              "properties": { "KeyCode": { "Enum": 116 } }
-            },
-            {
-              "name": "Gamepad",
-              "className": "InputBinding",
-              "properties": { "KeyCode": { "Enum": 1001 } }
-            },
-            {
-              "name": "Touch",
-              "className": "InputBinding"
-            }
-          ]
-        },
-        {
           "name": "Attack",
           "className": "InputAction",
           "properties": { "Type": { "Enum": 0 } },
@@ -71,6 +50,22 @@
               "name": "Gamepad",
               "className": "InputBinding",
               "properties": { "KeyCode": { "Enum": 1006 } }
+            },
+            {
+              "name": "Touch",
+              "className": "InputBinding"
+            }
+          ]
+        },
+        {
+          "name": "Map",
+          "className": "InputAction",
+          "properties": { "Type": { "Enum": 0 } },
+          "children": [
+            {
+              "name": "Keyboard",
+              "className": "InputBinding",
+              "properties": { "KeyCode": { "Enum": 109 } }
             },
             {
               "name": "Touch",

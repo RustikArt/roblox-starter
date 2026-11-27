@@ -9,9 +9,9 @@ local REMOTE_NAMES = {
 	"State",
 	"Toast",
 	"MissionState",
-	"RequestTransform",
 	"RequestSprint",
 	"RequestAttack",
+	"RequestTeleport",
 	"UpdateLookDirection",
 }
 

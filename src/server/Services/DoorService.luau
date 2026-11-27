@@ -81,8 +81,10 @@ function DoorService.start(roundService: any)
 				prompt = prompt,
 			}
 			prompt.Triggered:Connect(function(player)
+				local state = round.getState()
+				local inActivePhase = state == "Playing" or (state == "Preparing" and round.isRole(player, "Survivor"))
 				if
-					round.getState() ~= "Playing"
+					not inActivePhase
 					or not round.isAlive(player)
 					or (not round.isRole(player, "Survivor") and not round.isRole(player, "Monster"))
 					or not canInteract(player, instance)

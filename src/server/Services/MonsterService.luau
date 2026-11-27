@@ -11,12 +11,13 @@ local RemoteGuard = require(ReplicatedStorage.Shared.RemoteGuard)
 local MonsterService = {}
 
 local round: any = nil
+local mapService: any = nil
 local attackReadyAt: { [Player]: number } = {}
-local transformReadyAt: { [Player]: number } = {}
-local transformEndAt: { [Player]: number } = {}
+local teleportReadyAt: { [Player]: number } = {}
 local sprintRequestAt: { [Player]: number } = {}
 local lookUpdateAt: { [Player]: number } = {}
 local terrorGrace: { [Player]: number } = {}
+local styledCharacters: { [Player]: Model } = {}
 
 local function setNumberAttribute(player: Player, name: string, value: number)
 	player:SetAttribute(name, value)
@@ -38,24 +39,6 @@ local function setHumanoidSpeed(player: Player)
 			else Config.MonsterWalkSpeed
 	else
 		humanoid.WalkSpeed = if player:GetAttribute("Sprinting") == true then Config.SprintSpeed else Config.WalkSpeed
-	end
-end
-
-local function setHighlight(player: Player, enabled: boolean)
-	local character = player.Character
-	if not character then
-		return
-	end
-	local existing = character:FindFirstChild("MonsterHighlight")
-	if enabled and not existing then
-		local highlight = Instance.new("Highlight")
-		highlight.Name = "MonsterHighlight"
-		highlight.FillColor = Color3.fromRGB(155, 20, 20)
-		highlight.FillTransparency = 0.45
-		highlight.OutlineColor = Color3.fromRGB(255, 80, 80)
-		highlight.Parent = character
-	elseif existing and not enabled then
-		existing:Destroy()
 	end
 end
 
@@ -83,7 +66,12 @@ local function validLookingDirection(player: Player, value: unknown): Vector3?
 	if not head or not head:IsA("BasePart") or not root or not root:IsA("BasePart") then
 		return nil
 	end
-	if direction.Unit:Dot(root.CFrame.LookVector) < -0.75 then
+	local horizontalDirection = Vector3.new(direction.X, 0, direction.Z)
+	local horizontalFacing = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if horizontalDirection.Magnitude < 0.25 or horizontalFacing.Magnitude < 0.25 then
+		return nil
+	end
+	if horizontalDirection.Unit:Dot(horizontalFacing.Unit) < math.cos(Config.TerrorViewAngle * 0.5) then
 		return nil
 	end
 	return direction.Unit
@@ -102,13 +90,7 @@ local function updateTerror(survivor: Player, monster: Player?, deltaTime: numbe
 	end
 	local head = character and character:FindFirstChild("Head")
 	local monsterCharacter = if monster then monster.Character else nil
-	if
-		monster
-		and monster:GetAttribute("Transformed") == true
-		and monsterCharacter
-		and head
-		and head:IsA("BasePart")
-	then
+	if monster and monsterCharacter and head and head:IsA("BasePart") then
 		local monsterHead = monsterCharacter:FindFirstChild("Head")
 		if monsterHead and monsterHead:IsA("BasePart") then
 			local toMonster = monsterHead.Position - head.Position
@@ -147,45 +129,56 @@ end
 
 local function clearRoundAbilities()
 	for _, player in Players:GetPlayers() do
-		player:SetAttribute("Transformed", false)
 		player:SetAttribute("Sprinting", false)
-		setHighlight(player, false)
 		setHumanoidSpeed(player)
 	end
 	table.clear(attackReadyAt)
-	table.clear(transformReadyAt)
-	table.clear(transformEndAt)
+	table.clear(teleportReadyAt)
 	table.clear(terrorGrace)
 	table.clear(lookUpdateAt)
 	table.clear(sprintRequestAt)
 end
 
-function MonsterService.start(roundService: any)
-	round = roundService
+local function styleMonster(player: Player)
+	local character = player.Character
+	if not character or styledCharacters[player] == character then
+		return
+	end
+	local head = character:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
 
-	Network.get("RequestTransform").OnServerEvent:Connect(function(player)
-		if round.getState() ~= "Playing" or not round.isRole(player, "Monster") or not round.isAlive(player) then
-			return
-		end
-		local now = workspace:GetServerTimeNow()
-		if player:GetAttribute("Transformed") == true then
-			player:SetAttribute("Transformed", false)
-			transformEndAt[player] = nil
-			transformReadyAt[player] = now + Config.TransformCooldown
-			setHighlight(player, false)
-			setHumanoidSpeed(player)
-			return
-		end
-		if now < (transformReadyAt[player] or 0) then
-			Network.get("Toast"):FireClient(player, "Transformation en recharge.")
-			return
-		end
-		player:SetAttribute("Transformed", true)
-		transformEndAt[player] = now + Config.TransformDuration
-		transformReadyAt[player] = now + Config.TransformCooldown
-		setHighlight(player, true)
-		setHumanoidSpeed(player)
-	end)
+	character:ScaleTo(Config.MonsterScale)
+	local scaledHead = character:FindFirstChild("Head")
+	if not scaledHead or not scaledHead:IsA("BasePart") then
+		return
+	end
+	for index, side in { -1, 1 } do
+		local eye = Instance.new("Part")
+		eye.Name = `UnevenEye{index}`
+		eye.Shape = Enum.PartType.Ball
+		eye.Size = Vector3.new(0.22, 0.16, 0.12)
+		eye.Material = Enum.Material.Neon
+		eye.Color = if index == 1 then Color3.fromRGB(205, 48, 34) else Color3.fromRGB(184, 164, 119)
+		eye.Anchored = false
+		eye.Massless = true
+		eye.CanCollide = false
+		eye.CanQuery = false
+		eye.CFrame = scaledHead.CFrame
+			* CFrame.new(side * scaledHead.Size.X * 0.18, scaledHead.Size.Y * 0.08, -scaledHead.Size.Z * 0.52)
+		eye.Parent = character
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = scaledHead
+		weld.Part1 = eye
+		weld.Parent = eye
+	end
+	styledCharacters[player] = character
+end
+
+function MonsterService.start(roundService: any, mapServiceInstance: any)
+	round = roundService
+	mapService = mapServiceInstance
 
 	Network.get("RequestSprint").OnServerEvent:Connect(function(player, sprinting: unknown)
 		if not RemoteGuard.isBoolean(sprinting) then
@@ -215,12 +208,7 @@ function MonsterService.start(roundService: any)
 	end)
 
 	Network.get("RequestAttack").OnServerEvent:Connect(function(player)
-		if
-			round.getState() ~= "Playing"
-			or not round.isRole(player, "Monster")
-			or player:GetAttribute("Transformed") ~= true
-			or not round.isAlive(player)
-		then
+		if round.getState() ~= "Playing" or not round.isRole(player, "Monster") or not round.isAlive(player) then
 			return
 		end
 		local now = workspace:GetServerTimeNow()
@@ -268,6 +256,32 @@ function MonsterService.start(roundService: any)
 		end
 	end)
 
+	Network.get("RequestTeleport").OnServerEvent:Connect(function(player, value: unknown)
+		if
+			round.getState() ~= "Playing"
+			or not round.isRole(player, "Monster")
+			or not round.isAlive(player)
+			or not RemoteGuard.isIntegerInRange(value, 1, 3)
+		then
+			return
+		end
+
+		local now = workspace:GetServerTimeNow()
+		if now < (teleportReadyAt[player] or 0) then
+			Network.get("Toast"):FireClient(player, "Téléportation en recharge.")
+			return
+		end
+
+		local destination = mapService.getTeleportDestination(value :: number)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not destination or not destination.Parent or not root or not root:IsA("BasePart") then
+			return
+		end
+
+		teleportReadyAt[player] = now + Config.MonsterTeleportCooldown
+		root.CFrame = destination.CFrame + Vector3.new(0, 3, 0)
+	end)
+
 	Network.get("UpdateLookDirection").OnServerEvent:Connect(function(player, value: unknown)
 		if round.getState() ~= "Playing" or not round.isRole(player, "Survivor") or not round.isAlive(player) then
 			return
@@ -286,18 +300,25 @@ function MonsterService.start(roundService: any)
 
 	Players.PlayerRemoving:Connect(function(player)
 		attackReadyAt[player] = nil
-		transformReadyAt[player] = nil
-		transformEndAt[player] = nil
+		teleportReadyAt[player] = nil
 		sprintRequestAt[player] = nil
 		lookUpdateAt[player] = nil
 		terrorGrace[player] = nil
+		styledCharacters[player] = nil
 	end)
 
 	task.spawn(function()
 		local wasPlaying = false
 		while true do
 			task.wait(Config.GameplayStep)
-			local playing = round.getState() == "Playing"
+			local currentRoundState = round.getState()
+			if currentRoundState == "Preparing" then
+				local selectedMonster = round.getMonster()
+				if selectedMonster then
+					styleMonster(selectedMonster)
+				end
+			end
+			local playing = currentRoundState == "Playing"
 			if not playing then
 				if wasPlaying then
 					clearRoundAbilities()
@@ -307,26 +328,18 @@ function MonsterService.start(roundService: any)
 			end
 			if not wasPlaying then
 				table.clear(attackReadyAt)
-				table.clear(transformReadyAt)
-				table.clear(transformEndAt)
+				table.clear(teleportReadyAt)
 				table.clear(terrorGrace)
 				table.clear(lookUpdateAt)
 				table.clear(sprintRequestAt)
 				wasPlaying = true
 			end
 
-			local now = workspace:GetServerTimeNow()
-			for player, endAt in transformEndAt do
-				if endAt <= now then
-					transformEndAt[player] = nil
-					player:SetAttribute("Transformed", false)
-					setHighlight(player, false)
-					setHumanoidSpeed(player)
-				end
-			end
-
 			local monster = round.getMonster()
 			for _, player in Players:GetPlayers() do
+				if round.isRole(player, "Monster") then
+					styleMonster(player)
+				end
 				if round.isRole(player, "Survivor") then
 					updateTerror(player, monster, Config.GameplayStep)
 				end

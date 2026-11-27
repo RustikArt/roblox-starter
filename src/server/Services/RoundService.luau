@@ -22,6 +22,7 @@ local aliveSurvivors = 0
 local escapedSurvivors = 0
 local missionService: any = nil
 local doorService: any = nil
+local mapService: any = nil
 local lobbySpawn: BasePart? = nil
 local monsterSpawn: BasePart? = nil
 local survivorSpawns: { BasePart } = {}
@@ -56,7 +57,6 @@ local function resetPlayerRoundAttributes(player: Player)
 	player:SetAttribute("Alive", true)
 	player:SetAttribute("Escaped", false)
 	player:SetAttribute("Sprinting", false)
-	player:SetAttribute("Transformed", false)
 	setNumberAttribute(player, "Terror", 0)
 	setNumberAttribute(player, "Stamina", Config.MaxStamina)
 end
@@ -95,6 +95,14 @@ local function handleCharacterDeath(player: Player, character: Model)
 			end)
 		end
 	end)
+end
+
+local function moveCharacter(player: Player, spawnPart: BasePart)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.CFrame = spawnPart.CFrame + Vector3.new(0, 3, 0)
+	end
 end
 
 local function placeCharacter(player: Player, spawnPart: BasePart?): boolean
@@ -179,6 +187,9 @@ local function beginRound()
 	end
 
 	local participantCount = math.min(#candidates, Config.MaxPlayers)
+	if mapService then
+		mapService.prepareRound()
+	end
 	local monsterIndex = GameRules.chooseMonsterIndex(participantCount, math.random())
 	monster = nil
 	for index, player in candidates do
@@ -231,6 +242,29 @@ local function beginRound()
 	end
 
 	phaseEndsAt = workspace:GetServerTimeNow() + Config.PreparationSeconds
+	if missionService then
+		missionService.reset()
+	end
+	broadcast()
+end
+
+local function beginCavePhase()
+	if state ~= "Preparing" or not missionService or not missionService.isHouseComplete() then
+		return
+	end
+	state = "Playing"
+	phaseEndsAt = workspace:GetServerTimeNow() + Config.RoundSeconds
+	missionService.startCave()
+
+	local survivorSpawnIndex = 0
+	for _, player in Players:GetPlayers() do
+		if roles[player] == "Monster" and player:GetAttribute("Alive") ~= false then
+			moveCharacter(player, mapService.getCaveSpawn("Monster"))
+		elseif roles[player] == "Survivor" and player:GetAttribute("Alive") ~= false then
+			survivorSpawnIndex += 1
+			moveCharacter(player, mapService.getCaveSpawn("Survivor", survivorSpawnIndex))
+		end
+	end
 	broadcast()
 end
 
@@ -272,7 +306,6 @@ function RoundService.endRound(winners: "Monster" | "Survivors", reason: string)
 	end
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute("Sprinting", false)
-		player:SetAttribute("Transformed", false)
 		Network.get("Toast"):FireClient(
 			player,
 			if winners == "Survivors" then "Victoire des survivants. " .. reason else "Victoire du monstre. " .. reason
@@ -302,9 +335,10 @@ function RoundService.endRound(winners: "Monster" | "Survivors", reason: string)
 	end)
 end
 
-function RoundService.start(services: { doors: any, mission: any })
+function RoundService.start(services: { doors: any, mission: any, map: any })
 	missionService = services.mission
 	doorService = services.doors
+	mapService = services.map
 	Players.CharacterAutoLoads = false
 	loadSpawns()
 
@@ -352,12 +386,13 @@ function RoundService.start(services: { doors: any, mission: any })
 			elseif state == "Countdown" and now >= phaseEndsAt then
 				task.spawn(beginRound)
 			elseif state == "Preparing" and now >= phaseEndsAt and phaseEndsAt > 0 then
-				state = "Playing"
-				phaseEndsAt = now + Config.RoundSeconds
-				if missionService then
-					missionService.reset()
+				if missionService and missionService.isHouseComplete() then
+					beginCavePhase()
+				else
+					RoundService.endRound("Monster", "Les objets n'ont pas été rangés dans le carton.")
 				end
-				broadcast()
+			elseif state == "Preparing" and missionService and missionService.isHouseComplete() then
+				beginCavePhase()
 			elseif state == "Playing" then
 				aliveSurvivors = 0
 				escapedSurvivors = 0

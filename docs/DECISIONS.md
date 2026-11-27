@@ -35,3 +35,15 @@ Contexte : connecter Rojo à un nouveau place créait le dossier `Workspace.Map`
 Décision : `default.project.json` ne mappe que le DataModel vide. Le jeu Manor reste accessible explicitement via `manor.project.json`; la validation construit les deux profils, et la publication continue d'utiliser le build Manor.
 Conséquences : `rojo serve` ne crée pas `Workspace.Map`; la Baseplate et le SpawnLocation proviennent du modèle Studio et ne sont pas remplacés par Rojo.
 Alternatives écartées : supprimer définitivement le jeu Manor ou continuer à en faire le profil par défaut.
+
+## ADR-0008 — Boucle maison puis cave modulaire
+Contexte : le premier prototype doit ouvrir sur une préparation rassurante, puis déplacer le groupe vers une cave changeante et silencieuse.
+Décision : remplacer la progression fusibles/cartes/modules par trois objets à ranger dans un carton, puis un artefact et trois objets à récupérer dans la cave. `MapService` assemble six modules à partir d'un layout seedé à chaque manche et choisit trois destinations de téléportation côté serveur.
+Conséquences : la maison reste Rojo; la cave et ses spawns sont générés au runtime. Les règles pures de mission et de layout sont testées avec Lune. Le regard tue après une exposition prolongée; l'attaque au contact reste disponible.
+Alternatives écartées : génération d'une carte entièrement libre, carte fixe ou élimination instantanée dès le premier regard.
+
+## ADR-0009 — Musique de préparation et cave silencieuse
+Contexte : la phase maison doit sembler rassurante, sans prolonger l'introduction ni conserver de musique dans la cave.
+Décision : jouer une seule fois, sans boucle, le morceau gratuit « Calm Piano » d'APMOfficial (Creator Store, asset `131817922875788`) pendant la préparation. Arrêter la lecture au passage en cave.
+Conséquences : aucun paquet ou outil supplémentaire; l'audio est référencé par son asset id dans `Config.luau`.
+Alternatives écartées : ajouter une dépendance musicale ou maintenir une piste pendant l'exploration de la cave.
